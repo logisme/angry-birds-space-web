@@ -84,15 +84,23 @@
   };
 
   const Sound = {
-    enabled: true, music: null, currentMusic: null, pool: [], _keys: null, _varCache: {},
+    enabled: true, music: null, currentMusic: null, pool: [], _keys: null, _varCache: {}, index: null,
+
+    /* Use a different audio index (e.g. Classic 4.0.0 sound pack); null restores the Space index. */
+    setIndex(map) {
+      this.index = map || null;
+      this._keys = null;
+      this._varCache = {};
+    },
+    _idx() { return this.index || D.audio || {}; },
 
     _keysIndex() {
-      if (!this._keys) this._keys = Object.keys(D.audio || {});
+      if (!this._keys) this._keys = Object.keys(this._idx());
       return this._keys;
     },
 
     _variants(prefix, allowSingle) {
-      const idx = D.audio || {};
+      const idx = this._idx();
       const p = String(prefix).toLowerCase();
       if (this._varCache[p]) return this._varCache[p];
       const out = [];
@@ -108,7 +116,7 @@
     },
 
     _expand(name) {
-      const idx = D.audio || {};
+      const idx = this._idx();
       if (!name) return [];
       const n = String(name).toLowerCase().replace(/\.(mp3|ogg|wav)$/i, '').trim();
       const sp = n.replace(/_/g, ' ');

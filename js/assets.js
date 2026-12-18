@@ -1,41 +1,107 @@
-/* Sprite bank: loads PC textures and provides cropped sprites + composites. */
+/* Sprite bank: loads PC textures and provides cropped sprites + composites.
+   Supports two datasets: Angry Birds Space (GAME_DATA, assets/images) and
+   Angry Birds Classic 4.0.0 (CLASSIC_DATA, assets/classic/images). */
 (function () {
   'use strict';
-  const D = window.GAME_DATA;
-  const IMG_ROOT = 'assets/images/';
+  const ROOTS = { space: 'assets/images/', classic: 'assets/classic/images/' };
 
   const Bank = {
-    images: {}, loaded: false,
+    mode: 'space',
+    images: {},
+    loaded: true,
+    loadedModes: { space: false, classic: false },
     spriteCache: new Map(), compCache: new Map(), missing: new Set(),
+    _ds: {},
 
-    load(onProgress) {
-      const texs = new Set();
-      for (const k in D.sprites) texs.add(D.sprites[k][0]);
-      const list = Array.from(texs);
+    _dsFor(mode) {
+      if (!this._ds[mode]) {
+        this._ds[mode] = {
+          images: {}, spriteCache: new Map(), compCache: new Map(), missing: new Set()
+        };
+      }
+      return this._ds[mode];
+    },
+    _data() {
+      return this.mode === 'classic' ? (window.CLASSIC_DATA || {}) : (window.GAME_DATA || {});
+    },
+    _sync() {
+      const ds = this._dsFor(this.mode);
+      this.images = ds.images;
+      this.spriteCache = ds.spriteCache;
+      this.compCache = ds.compCache;
+      this.missing = ds.missing;
+      this.loaded = !!this.loadedModes[this.mode];
+    },
+    /* Switch the active dataset (each dataset keeps its own image + sprite caches). */
+    setMode(mode) {
+      this.mode = (mode === 'classic') ? 'classic' : 'space';
+      this._sync();
+      return this.mode;
+    },
+
+    _loadTextures(textures, root, ds, onProgress) {
+      const list = Array.from(new Set(textures));
       let done = 0;
       return new Promise((resolve) => {
-        if (!list.length) { this.loaded = true; resolve(); return; }
+        if (!list.length) { resolve(); return; }
         list.forEach((tex) => {
           const img = new Image();
           img.onload = () => {
-            this.images[tex] = img;
+            ds.images[tex] = img;
             done++;
             if (onProgress) onProgress(done / list.length);
-            if (done === list.length) { this.loaded = true; resolve(); }
+            if (done === list.length) resolve();
           };
           img.onerror = () => {
             done++;
             if (onProgress) onProgress(done / list.length);
-            if (done === list.length) { this.loaded = true; resolve(); }
+            if (done === list.length) resolve();
           };
-          img.src = IMG_ROOT + tex;
+          img.src = root + tex;
         });
       });
     },
 
-    has(name) { return !!(D.sprites[name] || D.comps[name]); },
+    load(onProgress) {
+      const D = window.GAME_DATA || {};
+      const ds = this._dsFor('space');
+      const texs = [];
+      for (const k in (D.sprites || {})) texs.push(D.sprites[k][0]);
+      return this._loadTextures(texs, ROOTS.space, ds, onProgress).then(() => {
+        this.loadedModes.space = true;
+        if (this.mode === 'space') this._sync();
+      });
+    },
+
+    /* Preload all Classic 4.0.0 textures (sprites + tileable theme textures). */
+    loadClassic(onProgress) {
+      const C = window.CLASSIC_DATA || {};
+      const ds = this._dsFor('classic');
+      const texs = [];
+      for (const k in (C.sprites || {})) texs.push(C.sprites[k][0]);
+      for (const k in (C.textures || {})) texs.push(C.textures[k]);
+      return this._loadTextures(texs, ROOTS.classic, ds, onProgress).then(() => {
+        this.loadedModes.classic = true;
+        if (this.mode === 'classic') this._sync();
+      });
+    },
+
+    has(name) {
+      const D = this._data();
+      return !!(name && ((D.sprites && D.sprites[name]) || (D.comps && D.comps[name])));
+    },
+
+    /* Tileable / theme texture lookup by official texture name (Classic themes, static blocks). */
+    texture(name) {
+      const D = this._data();
+      if (!name) return null;
+      const tmap = D.textures || {};
+      const file = tmap[name] || (/\.(png|jpg)$/i.test(name) ? name : (name + '.png'));
+      return this.images[file] || null;
+    },
 
     _cut(name) {
+      const D = this._data();
       const e = D.sprites[name];
       const img = this.images[e[0]];
       if (!img) { this.missing.add(name); return null; }
@@ -44,13 +110,21 @@
       c.width = w; c.height = h;
       c.getContext('2d').drawImage(img, e[1], e[2], w, h, 0, 0, w, h);
       let ax = e[5], ay = e[6];
-      // some PC atlas entries store 65535 (-1 sentinel) for the pivot -> use center
-      if (ax > 65530 || ax > w + 50 || ax < -50) ax = w / 2;
-      if (ay > 65530 || ay > h + 50 || ay < -50) ay = h / 2;
+      if (this.mode === 'space') {
+        // some PC atlas entries store 65535 (-1 sentinel) for the pivot -> use center
+        if (ax > 65530 || ax > w + 50 || ax < -50) ax = w / 2;
+        if (ay > 65530 || ay > h + 50 || ay < -50) ay = h / 2;
+      } else {
+        // Classic KA3D sprites use raw signed pivots (negative pivots anchor overlays/composites);
+        // only the 16-bit -1 sentinel falls back to center.
+        if (ax > 65530) ax = w / 2;
+        if (ay > 65530) ay = h / 2;
+      }
       return { canvas: c, ax: ax, ay: ay, w: w, h: h };
     },
 
     _compose(name) {
+      const D = this._data();
       const parts = D.comps[name];
       let minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
       const pieces = [];
@@ -78,9 +152,10 @@
     getSprite(name) {
       if (!name) return null;
       if (this.spriteCache.has(name)) return this.spriteCache.get(name);
+      const D = this._data();
       let res = null;
-      if (D.sprites[name]) res = this._cut(name);
-      else if (D.comps[name]) {
+      if (D.sprites && D.sprites[name]) res = this._cut(name);
+      else if (D.comps && D.comps[name]) {
         if (this.compCache.has(name)) return this.compCache.get(name);
         res = this._compose(name);
         this.compCache.set(name, res);

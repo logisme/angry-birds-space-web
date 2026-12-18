@@ -286,10 +286,11 @@
 
   const Engine = {
     create(opts) {
-      const world = { engine: null, bodies: [], joints: [], _world: new pl.World({ gravity: V(0, 0), allowSleep: true }) };
+      const g0 = (opts && opts.gravity) || { x: 0, y: 0 };
+      const world = { engine: null, bodies: [], joints: [], _world: new pl.World({ gravity: V(+g0.x || 0, +g0.y || 0), allowSleep: true }) };
       const engine = {
         world: world,
-        gravity: { x: 0, y: 0, scale: 0.001 },
+        gravity: { x: +g0.x || 0, y: +g0.y || 0, scale: 0.001 },
         _pending: [],
         _onCollision: null,
         _opts: opts || {}

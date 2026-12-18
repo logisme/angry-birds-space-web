@@ -385,6 +385,7 @@
     this.comic = null;
     this._mx = -1; this._my = -1;
     this.fade = 0;                    // screen-change fade timer (seconds)
+    if (this._initWelcome) this._initWelcome(); // rotating Classic/Space welcome page + classic save
     this._bindInput();
     this._resize();
     window.addEventListener('resize', () => this._resize());
@@ -461,6 +462,10 @@
         ev.preventDefault();
         return;
       }
+      if (this.screen === 'cutscene' || this.screen === 'bridge') {
+        if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'Escape') { this._advanceStoryOverlay(); ev.preventDefault(); }
+        return;
+      }
       if (this.screen === 'menu' && this.quitConfirm) {
         if (ev.key === 'Escape' || ev.key === 'Backspace') this.quitConfirm = false;
         ev.preventDefault();
@@ -470,7 +475,9 @@
       else if (ev.key === 'Escape' || ev.key === 'Backspace') {
         if (this.menuPanel) this.menuPanel = null;
         else if (this.screen === 'levels') this._openEpisodes(this.chapterId);
-        else if (this.screen === 'episodes') { this.screen = 'menu'; Sound.playMusic('AB_space_theme'); }
+        else if (this.screen === 'episodes') { this.showMenu(); }
+        else if (this.screen === 'c_levels') this._openClassicEpisodes();
+        else if (this.screen === 'c_episodes' || this.screen === 'story') this.showMenu();
       } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
         const dir = ev.key === 'ArrowLeft' ? -1 : 1;
         if (this.screen === 'episodes') this._epMove(dir);
@@ -500,6 +507,7 @@
 
   App.prototype._down = function (x, y) {
     if (this.screen === 'comic') { this._comicAdvance(); return; }
+    if (this.screen === 'cutscene' || this.screen === 'bridge') { if (this._advanceStoryOverlay) this._advanceStoryOverlay(); return; }
     if (this.screen === 'game' && this.game) {
       this.game.pointerDown(x, y);
       return;
@@ -612,6 +620,7 @@
   };
 
   App.prototype.startLevel = function (key) {
+    if (this._setDataset) this._setDataset('space');
     this.screen = 'game';
     this.game = new window.Game(this, key);
     this._fadeIn();
@@ -633,10 +642,16 @@
   App.prototype.showMenu = function () {
     this.screen = 'menu'; this.game = null; this.menuPanel = null;
     this.quitConfirm = false; this.quitConfirmed = false;
+    if (this.welcome) { this.welcome.t = 0; this.welcome.fade = 1; }
+    if (this._setDataset) {
+      const ph = (this.welcome && this.welcome.phase === 'space') ? 'space' : 'classic';
+      this._setDataset(ph);
+      Sound.playMusic(ph === 'classic' ? 'title_theme' : 'AB_space_theme');
+    } else Sound.playMusic('AB_space_theme');
     this._fadeIn();
-    Sound.playMusic('AB_space_theme');
   };
   App.prototype._openEpisodes = function (focusId) {
+    if (this._setDataset) this._setDataset('space');
     this.screen = 'episodes';
     this.menuPanel = null; this.quitConfirm = false;
     this.chapterId = focusId || null;
@@ -649,6 +664,7 @@
     Sound.playMusic('AB_space_theme');
   };
   App.prototype._openLevels = function (chapterId) {
+    if (this._setDataset) this._setDataset('space');
     this.screen = 'levels';
     this.chapterId = chapterId;
     this.scroll = 0;
@@ -722,6 +738,8 @@
   App.prototype.update = function (dt) {
     this.time += dt;
     if (this.fade > 0) this.fade = Math.max(0, this.fade - dt);
+    if (this.screen === 'cutscene') { if (this.cutscene) this.cutscene.update(dt); return; }
+    if (this.screen === 'bridge') { if (this._updateBridge) this._updateBridge(dt); return; }
     if (this.screen === 'comic' && this.comic) {
       const c = this.comic;
       c.t += dt;
@@ -760,7 +778,10 @@
       this.epPos += (this.epSel - this.epPos) * Math.min(1, dt * 10);
       if (Math.abs(this.epSel - this.epPos) < 0.002) this.epPos = this.epSel;
     }
-    if (this.screen === 'menu') this._updateMenu(dt);
+    if (this.screen === 'menu') {
+      if (this._updateWelcome) this._updateWelcome(dt);
+      if (!this.welcome || this.welcome.phase === 'space') this._updateMenu(dt);
+    }
   };
 
   /* Official main menu actions: mainMenuShotNextBird launches a small bird across the screen
@@ -829,8 +850,13 @@
       return;
     }
     if (this.screen === 'comic') { this._drawComic(ctx); this._drawFade(ctx); return; }
-    if (this.screen === 'menu') this._drawMenu(ctx);
+    if (this.screen === 'cutscene') { if (this._drawCutsceneScreen) this._drawCutsceneScreen(ctx); this._drawFade(ctx); return; }
+    if (this.screen === 'bridge') { if (this._drawBridgeScreen) this._drawBridgeScreen(ctx); this._drawFade(ctx); return; }
+    if (this.screen === 'menu') { if (this._drawWelcome) this._drawWelcome(ctx); else this._drawSpaceWelcome(ctx); }
     else if (this.screen === 'episodes') this._drawEpisodes(ctx);
+    else if (this.screen === 'story') { if (this._drawStory) this._drawStory(ctx); }
+    else if (this.screen === 'c_episodes') { if (this._drawClassicEpisodes) this._drawClassicEpisodes(ctx); }
+    else if (this.screen === 'c_levels') { if (this._drawClassicLevels) this._drawClassicLevels(ctx); }
     else this._drawLevels(ctx);
     this._drawFade(ctx);
   };
@@ -877,7 +903,7 @@
     if (cb) this.buttons.push({ x: cx - hw, y: cy - hh, w: hw * 2, h: hh * 2, cb });
   };
 
-  App.prototype._drawMenu = function (ctx) {
+  App.prototype._drawSpaceWelcome = function (ctx) {
     const ws = H / 768;
     const t = this.time;
     const mpx = this._mx >= 0 ? (this._mx - W / 2) * 0.12 : 0;
@@ -1326,6 +1352,8 @@
     });
   };
 
+  window.App = App;
+
   /* ----------------------------------------------------------------- boot */
   function boot() {
     const pct = document.getElementById('loadpct');
@@ -1334,7 +1362,11 @@
       if (loading) loading.textContent = '加载失败: 缺少游戏脚本（请刷新页面或检查本地服务器）';
       return;
     }
-    Bank.load((p) => { if (pct) pct.textContent = Math.round(p * 100) + '%'; }).then(() => {
+    const loadClassic = () => {
+      if (window.CLASSIC_DATA && Bank.loadClassic) return Bank.loadClassic((p) => { if (pct) pct.textContent = Math.round(p * 100) + '%'; });
+      return Promise.resolve();
+    };
+    Bank.load((p) => { if (pct) pct.textContent = Math.round(p * 55) + '%'; }).then(loadClassic).then(() => {
       try {
         if (loading) loading.style.display = 'none';
         const app = new App();
