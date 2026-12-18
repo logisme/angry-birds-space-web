@@ -13,6 +13,16 @@
     loaded: true,
     loadedModes: { space: false, classic: false, seasons: false },
     spriteCache: new Map(), compCache: new Map(), missing: new Set(),
+    globalSprites: {},
+    /* Runtime-generated sprites (e.g. hybrid birds) available in every dataset mode. */
+    registerSprite(name, spr) {
+      if (!name) return;
+      if (spr) this.globalSprites[name] = spr; else delete this.globalSprites[name];
+      for (const m of ['space', 'classic', 'seasons']) {
+        const ds = this._ds[m];
+        if (ds) { ds.spriteCache.delete(name); }
+      }
+    },
     _ds: {},
 
     _dsFor(mode) {
@@ -138,11 +148,12 @@
       return null;
     },
 
-    has(name) { return !!this._resolve(name); },
+    has(name) { return !!this.globalSprites[name] || !!this._resolve(name); },
 
     /* Tileable / theme texture lookup by official texture name (dataset-aware, no cross-game mixing). */
     texture(name) {
       if (!name) return null;
+      if (Array.isArray(name)) name = name[0];
       const D = this._data();
       const tmap = D.textures || {};
       if (this.mode === 'space') {
@@ -201,13 +212,16 @@
       const pieces = [];
       for (const p of parts) {
         const pn = p[0], dx = p[1], dy = p[2];
+        const sx = (p.length > 3) ? p[3] : 1, sy = (p.length > 4) ? p[4] : 1;
         // resolve parts inside the comp's own dataset first so cross-dataset fallback never mixes art
         const r = (D.sprites && D.sprites[pn]) ? this._cut(pn, D) : this.getSprite(pn);
         if (!r) continue;
-        const px = dx - r.ax, py = dy - r.ay;
-        pieces.push([r, px, py]);
-        minx = Math.min(minx, px); miny = Math.min(miny, py);
-        maxx = Math.max(maxx, px + r.w); maxy = Math.max(maxy, py + r.h);
+        // pivot (r.ax, r.ay) lands at (dx, dy); optional per-part scale/mirror around the pivot
+        const x0 = dx - r.ax * sx, x1 = dx + (r.w - r.ax) * sx;
+        const y0 = dy - r.ay * sy, y1 = dy + (r.h - r.ay) * sy;
+        pieces.push([r, dx, dy, sx, sy]);
+        minx = Math.min(minx, Math.min(x0, x1)); maxx = Math.max(maxx, Math.max(x0, x1));
+        miny = Math.min(miny, Math.min(y0, y1)); maxy = Math.max(maxy, Math.max(y0, y1));
       }
       if (!pieces.length) { this.missing.add(name); return null; }
       const w = Math.max(1, Math.round(maxx - minx));
@@ -215,14 +229,19 @@
       const c = document.createElement('canvas');
       c.width = w; c.height = h;
       const ctx = c.getContext('2d');
-      for (const [r, px, py] of pieces) {
-        ctx.drawImage(r.canvas, Math.round(px - minx), Math.round(py - miny));
+      for (const [r, dx, dy, sx, sy] of pieces) {
+        ctx.save();
+        ctx.translate(dx - minx, dy - miny);
+        if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
+        ctx.drawImage(r.canvas, -r.ax, -r.ay);
+        ctx.restore();
       }
       return { canvas: c, ax: -minx, ay: -miny, w: w, h: h };
     },
 
     getSprite(name) {
       if (!name) return null;
+      if (this.globalSprites[name]) return this.globalSprites[name];
       if (this.spriteCache.has(name)) return this.spriteCache.get(name);
       const res = this._resolve(name);
       let out = null;

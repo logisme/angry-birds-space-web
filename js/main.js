@@ -471,6 +471,8 @@
         this._flipClassicLevels(dir);
       } else if (this.screen === 's_levels' && this._flipSeasonsLevels) {
         this._flipSeasonsLevels(dir);
+      } else if (this.screen === 's_episodes' && this._flipSeasonsEpisodes) {
+        this._flipSeasonsEpisodes(dir);
       } else if (this.screen === 'levels') {
         this._lvMove(dir);
       } else if (this.screen === 'episodes') {
@@ -492,6 +494,14 @@
       }
       if (this.screen === 'cutscene' || this.screen === 'bridge') {
         if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'Escape') { this._advanceStoryOverlay(); ev.preventDefault(); }
+        return;
+      }
+      if (this.screen === 'dave') {
+        if (ev.key === ' ' || ev.key === 'Enter') { if (this._daveAdvance) this._daveAdvance(); ev.preventDefault(); return; }
+        if (ev.key === 'Escape' || ev.key === 'Backspace') { if (this._daveSkip) this._daveSkip(); ev.preventDefault(); return; }
+      }
+      if (this.screen === 'lab') {
+        if (ev.key === 'Escape' || ev.key === 'Backspace') { if (this._labBack) this._labBack(); ev.preventDefault(); return; }
         return;
       }
       if (this.screen === 'codex') {
@@ -775,6 +785,8 @@
     this.time += dt;
     if (this.codexTutorial) this.codexTutorial.t += dt;
     if (this.fade > 0) this.fade = Math.max(0, this.fade - dt);
+    if (this.screen === 'dave' && this._updateDave) { this._updateDave(dt); return; }
+    if (this.screen === 'lab' && this._updateLab) { this._updateLab(dt); return; }
     if (this.screen === 'cutscene') { if (this.cutscene) this.cutscene.update(dt); return; }
     if (this.screen === 'bridge') { if (this._updateBridge) this._updateBridge(dt); return; }
     if (this.screen === 'comic' && this.comic) {
@@ -897,6 +909,8 @@
     else if (this.screen === 's_episodes') { if (this._drawSeasonsEpisodes) this._drawSeasonsEpisodes(ctx); }
     else if (this.screen === 's_levels') { if (this._drawSeasonsLevels) this._drawSeasonsLevels(ctx); }
     else if (this.screen === 'codex') { if (this._drawCodex) this._drawCodex(ctx); }
+    else if (this.screen === 'dave') { if (this._drawDave) this._drawDave(ctx); }
+    else if (this.screen === 'lab') { if (this._drawLab) this._drawLab(ctx); }
     else this._drawLevels(ctx);
     if ((this.screen === 'episodes' || this.screen === 'levels') && this._codexStoryPills) this._codexStoryPills(ctx, true);
     this._drawFade(ctx);
@@ -1417,6 +1431,7 @@
         const app = new App();
         app._trackMouse();
         window.app = app;
+        setTimeout(() => { if (app._maybeDaveIntro) app._maybeDaveIntro(); }, 600);
         let last = performance.now(), acc = 0;
         const step = 1 / 60;
         function frame(now) {

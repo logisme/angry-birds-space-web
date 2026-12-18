@@ -149,7 +149,7 @@
         x0 += Math.floor((left - x0) / dw) * dw - dw;
         // align each strip to world y = 0: fg[0] = underground dirt + grass fringe (top fringe at ground line),
         // fg[1..] = grass blades strip (pivot near its bottom, blades rise above the ground line)
-        let topY = -r.ay * scF;
+        let topY = -r.ay * scF + (lay.yoff || 0);
         if (li === 0) topY -= 5 * scF;
         for (let x = x0; x < right + dw; x += dw) {
           ctx.drawImage(r.canvas, x, topY, r.w * scF, r.h * scF);
@@ -191,6 +191,7 @@
       this.theme = CD.themes[this.themeName] || {};
       this.paused = false;
       this.pauseT = 0;
+      this.showHelp = false;
       this.result = null;
       this.resultButtons = [];
       this.pauseButtons = [];
@@ -210,6 +211,9 @@
       this.explosions = [];
       this.pendingExplosions = [];
       this.trailPts = [];
+      this.trailFx = []; this.trailT = 0;
+      this.beams = [];
+      this.hybridTrial = (app && app._hybridTrial) || null;
       this.aimDots = [];
       this.dragging = false;
       this.dragRaw = { x: 0, y: 0 };
@@ -378,11 +382,11 @@
         const group = defn.group || '';
         if (group === 'birds') {
           if (defn.controllable === false) continue;
-          if (String(o.d).indexOf('BaitSardine') >= 0 || String(o.d).indexOf('MightyEagle') >= 0) continue;
+          if (String(o.d).indexOf('BaitSardine') >= 0 || String(o.d).indexOf('MightyEagle') >= 0 || String(o.d).indexOf('BaitGoldenFish') >= 0 || String(o.d).indexOf('MightyDragon') >= 0) continue;
           this._addBird(name, o, defn, wx, wy);
-        } else if (group === 'piglettes' && defn.levelGoal) {
+        } else if ((group === 'piglettes' || group === 'levelGoals') && defn.levelGoal) {
           this._addPig(name, o, defn, wx, wy, a);
-        } else if (group === 'ground') {
+        } else if (group === 'ground' || defn.materialName === 'staticGround') {
           this._addGround(name, o, defn);
         } else if (defn.collision === false) {
           const spr = defn.sprite || o.d;
@@ -392,6 +396,25 @@
         }
       }
       this._setupJoints();
+      // hybrid bird trial: replace the level's bird queue with the lab hybrid bird (x2 attempts)
+      if (this.hybridTrial && this.app && this.app._ensureHybridSprite) {
+        const ht = this.hybridTrial;
+        const hspr = this.app._ensureHybridSprite(ht);
+        if (hspr) {
+          const spots = this.birds.map(b => ({ ox: b.extra.ox, oy: b.extra.oy }));
+          const defn = {
+            sprite: hspr, radius: num(ht.radius, 1.1), density: num(ht.density, 5), friction: 0.3, restitution: 0.3,
+            specialty: ht.specialty || '', damageFactors: 'DefaultDamageFactors', materialName: 'red', group: 'birds',
+            controllable: true, launchSound: 'red_launch', collisionSound: 'bird_01_collision', specialSound: 'red_special',
+            trailRgb: ht.trailRgb || [255, 190, 90], scale: 1
+          };
+          this.birds = [];
+          for (let i = 0; i < 2; i++) {
+            const spos = spots[Math.min(i, Math.max(0, spots.length - 1))] || { ox: -12.25 * PTW, oy: -0.9736 * PTW };
+            this._addBird('HybridBird_' + i, { d: 'HybridBird', sn: i + 1 }, defn, spos.ox, spos.oy);
+          }
+        }
+      }
       // bird queue by startNumber
       const withSn = this.birds.filter(b => b.extra.sn !== null && b.extra.sn !== undefined);
       let cands = withSn.length ? withSn.slice() : this.birds.slice();
@@ -478,13 +501,73 @@
     }
 
     _hudButtons() {
+      // unified with Space HUD: round pause / restart buttons at top-left
       const ws = H / 768;
-      const s = 0.56;
-      const pr = Bank.getSprite('INGAME_BUTTON_PAUSE');
-      const rr = Bank.getSprite('INGAME_BUTTON_RESTART');
-      const bw = pr ? pr.w * s : 62, bh = pr ? pr.h * s : 62;
-      this.btnPause = { x: 16, y: 14, w: bw, h: bh, sprite: pr ? 'INGAME_BUTTON_PAUSE' : null };
-      this.btnRestart = { x: 16 + bw + 8, y: 14, w: rr ? rr.w * s : bw, h: bh, sprite: rr ? 'INGAME_BUTTON_RESTART' : null };
+      const bs = ws * 0.66;
+      const pcx = 46, pcy = 46, rcx = 46 + 99 * bs * 1.05;
+      const half = 99 * bs * 0.5;
+      this.btnPause = { x: pcx - half, y: pcy - half, w: half * 2, h: half * 2, cx: pcx, cy: pcy, sprite: 'BTN_PAUSE' };
+      this.btnRestart = { x: rcx - half, y: pcy - half, w: half * 2, h: half * 2, cx: rcx, cy: pcy, sprite: 'BTN_RESTART' };
+    }
+    /* Temporarily switch SpriteBank to Space sprites (HUD / pause / result share Space's art style). */
+    _withSpace(fn) {
+      const prev = Bank.mode;
+      if (prev !== 'space') Bank.setMode('space');
+      try { return fn(); } finally { if (prev !== 'space') Bank.setMode(prev); }
+    }
+    _birdTrailRgb(b) {
+      if (!b) return [255, 235, 150];
+      if (b.defn && b.defn.trailRgb) return b.defn.trailRgb;
+      const map = {
+        RedBird: [255, 80, 60], SmallBlueBird: [90, 165, 255], YellowBird: [255, 225, 90],
+        BlackBird: [255, 150, 60], BasicBird2: [255, 190, 110], BoomerangBird: [120, 225, 160],
+        RedBigBird: [120, 225, 80], GlobeBird: [255, 170, 50], PinkBird: [255, 140, 200],
+        LaserBird: [180, 255, 90], IceBird: [150, 230, 255]
+      };
+      return map[b.defName] || [255, 235, 150];
+    }
+    _birdTrailColor(b) { const c = this._birdTrailRgb(b); return c[0] + ',' + c[1] + ',' + c[2]; }
+    /* Space-style activation FX: shockwave rings + colored sparks for every bird special. */
+    _specialFx(wx, wy, sp, b) {
+      const col = this._birdTrailRgb(b);
+      this.rings = this.rings || [];
+      if (sp === 'SOUND') {
+        this.rings.push({ x: wx, y: wy, r: 5.5 * PTW, t: 0, life: 0.45 });
+        this.rings.push({ x: wx, y: wy, r: 3.6 * PTW, t: 0, life: 0.38 });
+        this._spawnParticles(wx, wy, [255, 255, 255], 8);
+        return;
+      }
+      if (sp === 'BOOST') { this.rings.push({ x: wx, y: wy, r: 2.6 * PTW, t: 0, life: 0.3 }); this._spawnParticles(wx, wy, col, 10); return; }
+      if (sp === 'GRENADE') { this.rings.push({ x: wx, y: wy, r: 1.9 * PTW, t: 0, life: 0.28 }); this._spawnParticles(wx, wy, col, 6); return; }
+      if (sp === 'BOOMERANG') { this.rings.push({ x: wx, y: wy, r: 2.4 * PTW, t: 0, life: 0.32 }); this._spawnParticles(wx, wy, col, 8); return; }
+      if (sp === 'BOMB' || sp === 'LASER') { this.rings.push({ x: wx, y: wy, r: 3.0 * PTW, t: 0, life: 0.34 }); this._spawnParticles(wx, wy, col, 10); return; }
+      if (sp === 'CLUSTER_BOMB' || sp === 'CLUSTER_BOMB_EXPLODE') { this.rings.push({ x: wx, y: wy, r: 2.1 * PTW, t: 0, life: 0.3 }); this._spawnParticles(wx, wy, col, 6); }
+    }
+    /* Laser weapon (hybrid bird with laser gun): piercing beam along current flight direction. */
+    _fireLaser(b, wx, wy, vel) {
+      const vx = vel.x * 60, vy = vel.y * 60;
+      const spd = Math.hypot(vx, vy);
+      const nx = spd > 1 ? vx / spd : 1, ny = spd > 1 ? vy / spd : 0;
+      const maxDist = 24 * PTW;
+      const ex = wx + nx * maxDist, ey = wy + ny * maxDist;
+      this.beams = this.beams || [];
+      this.beams.push({ x1: wx, y1: wy, x2: ex, y2: ey, t: 0, life: 0.34 });
+      for (const body of this.engine.world.bodies.slice()) {
+        const ent = body.plugin && body.plugin.ent;
+        if (!ent || ent === b || !ent.alive) continue;
+        if (!(ent.kind === 'block' || ent.kind === 'pig' || ent.kind === 'egg' || (ent.kind === 'static' && ent.destructible))) continue;
+        const dx = body.position.x - wx, dy = body.position.y - wy;
+        const proj = dx * nx + dy * ny;
+        if (proj < -20 || proj > maxDist) continue;
+        const perp = Math.abs(dx * (-ny) + dy * nx);
+        const rr = Math.max(ent.radius || 0, (ent.width || 0) / 2, (ent.height || 0) / 2) + 16;
+        if (perp > rr) continue;
+        this._wake(ent);
+        if (!ent.isStatic) Body.setVelocity(body, { x: body.velocity.x + nx * 4.2, y: body.velocity.y + ny * 4.2 });
+        if (ent.kind !== 'static') this._damage(ent, 160, b);
+      }
+      this._spawnParticles(wx, wy, this._birdTrailRgb(b), 14);
+      this.shake = Math.max(this.shake || 0, 5);
     }
 
     _addGround(name, o, defn) {
@@ -782,10 +865,14 @@
           }
         }
         for (const [bird, other] of [[a, b], [b, a]]) {
-          if (bird.kind === 'bird' && other.kind !== 'bird' && !bird.hit) {
-            bird.hit = true;
-            bird._collTime = 0;
-            if (bird.specialty === 'BOMB' && !bird.used && this.state === 'flying' && bird._fuse == null && bird.body) bird._fuse = 1.5;
+          if (bird.kind === 'bird' && other.kind !== 'bird') {
+            // Space-style hit squash/bounce on every bird impact
+            bird._bounce = { t: 0, amp: Math.min(0.16, 0.06 + dv / 2300), freq: 1.1 };
+            if (!bird.hit) {
+              bird.hit = true;
+              bird._collTime = 0;
+              if (bird.specialty === 'BOMB' && !bird.used && this.state === 'flying' && bird._fuse == null && bird.body) bird._fuse = 1.5;
+            }
           }
         }
         if (dv <= 0) continue;
@@ -1007,14 +1094,22 @@
       this.mouse.x = sx; this.mouse.y = sy;
       if (this.tutorial) { if (this.tutorial.t > 0.22) { this.tutorial.t = 0; this._dismissTutorial(); } return; }
       if (this.result) { this._hit(this.resultButtons, sx, sy); return; }
-      if (this.paused) { this._hit(this.pauseButtons, sx, sy); return; }
+      if (this.paused) {
+        if (this.showHelp) { this.showHelp = false; return; }
+        this._hit(this.pauseButtons, sx, sy); return;
+      }
       if (btn === 2 || btn === 1) {
         this.panDrag = { sx: sx, sy: sy, ox: this.panX, oy: this.panY };
         return;
       }
       if (btn !== undefined && btn !== 0) return;
-      if (this._inRect(sx, sy, this.btnPause)) { this.paused = true; this._buildPauseButtons(); return; }
-      if (this._inRect(sx, sy, this.btnRestart)) { Sound.sfx('menu_select', 0.3); this.app.startClassicLevel(this.key); return; }
+      if (this._inRect(sx, sy, this.btnPause)) { this.paused = true; this.showHelp = false; this._buildPauseButtons(); return; }
+      if (this._inRect(sx, sy, this.btnRestart)) {
+        Sound.sfx('menu_select', 0.3);
+        if (this.hybridTrial && this.app && this.app.startHybridTrial) this.app.startHybridTrial(this.hybridTrial);
+        else this.app.startClassicLevel(this.key, { skipIntro: true });
+        return;
+      }
       if (this.state === 'aim' && this.activeBird) {
         const a = this.w2s(this.sling.x, this.sling.y);
         if (Math.hypot(sx - a[0], sy - a[1]) < 210) {
@@ -1050,12 +1145,21 @@
         return;
       }
       if (k === 'Escape') {
-        if (this.result) { this.app.backToClassicLevels(); return; }
+        if (this.result) {
+          if (this.hybridTrial && this.app && this.app._openLab) this.app._openLab();
+          else this.app.backToClassicLevels();
+          return;
+        }
+        this.showHelp = false;
         this.paused = !this.paused;
         if (this.paused) this._buildPauseButtons();
         return;
       }
-      if (k === 'r' || k === 'R') { this.app.startClassicLevel(this.key); return; }
+      if (k === 'r' || k === 'R') {
+        if (this.hybridTrial && this.app && this.app.startHybridTrial) this.app.startHybridTrial(this.hybridTrial);
+        else this.app.startClassicLevel(this.key, { skipIntro: true });
+        return;
+      }
       if (this.paused) return;
       if (k === 'c' || k === 'C') { this.panX = 0; this.panY = 0; this.zoomMul = 1; }
       if (k === ' ') this._activateSpecial();
@@ -1125,12 +1229,17 @@
       Body.setVelocity(body, { x: dirx * speedPx / 60, y: diry * speedPx / 60 });
       Body.setAngularVelocity(body, 0);
       b.shot = true; b._launched = true; b.resting = false;
+      b._scoreStart = this.score; b._earned = 0; b._bounce = null;
       this.state = 'flying';
       this.flyTimer = 0; this.usedSpecial = false; this.birdSettle = 0;
       this.dragVec = { x: 0, y: 0 }; this.dragRaw = { x: 0, y: 0 };
       Sound.sfx((b.defn && b.defn.launchSound) || 'bird_01_flying', 0.45);
       this.trailPts = [{ x: bx, y: by }];
       this._lastTrailX = bx; this._lastTrailY = by;
+      // Space-style launch burst: expanding shock ring + colored feather sparks
+      this.rings = this.rings || [];
+      this.rings.push({ x: bx, y: by, r: 3.0 * PTW, t: 0, life: 0.34 });
+      this._spawnParticles(bx, by, this._birdTrailRgb(b), 10);
     }
 
     _activateSpecial() {
@@ -1155,6 +1264,7 @@
       }
       b.used = true;
       Sound.sfx(sdef.specialSound || defn.specialSound || '', 0.45);
+      this._specialFx(wx, wy, sp, b);
       if (sp === 'BOMB') {
         this._explodeAt(wx, wy, Object.assign({ explosionRadius: 8, explosionDamage: 200, explosionDamageRadius: 4, explosionForce: 22000 }, defn), b);
         // official: the bomb bird is removed by its own blast
@@ -1212,10 +1322,10 @@
         b.boomAY = -350 * yCoeff; // px/s^2 (upward while falling)
         b.boomSprite = 'BIRD_BOOMERANG_SPECIAL';
       } else if (sp === 'SOUND') {
-        // official Seasons red bird: battle cry (audio only, no physics push)
-        this.rings = this.rings || [];
-        this.rings.push({ x: wx, y: wy, r: 5 * PTW, t: 0 });
-        this._spawnParticles(wx, wy, [255, 255, 255], 6);
+        // official Seasons red bird: battle cry (audio + sonic shockwave rings, no physics push)
+        this._specialFx(wx, wy, 'SOUND', b);
+      } else if (sp === 'LASER') {
+        this._fireLaser(b, wx, wy, vel);
       } else if (sp === 'BUBBLES') {
         // Pink bird: inflates nearby pigs/blocks with floaty bubbles for 3s
         const R = 7 * PTW;
@@ -1324,6 +1434,23 @@
           this._lastTrailX = p.x; this._lastTrailY = p.y;
         }
       }
+      // unified Space-style bird FX: glowing flight trail, hit-bounce decay, laser beams
+      const tbFx = this.activeBird;
+      if (tbFx && tbFx.body && (this.state === 'flying' || this.state === 'won')) {
+        this.trailT -= dt;
+        const vx = tbFx.body.velocity.x * 60, vy = tbFx.body.velocity.y * 60;
+        const spd = Math.hypot(vx, vy);
+        if (this.trailT <= 0 && spd > 120) {
+          this.trailT = 0.038;
+          const tp = this.getPos(tbFx);
+          const nx = vx / (spd || 1), ny = vy / (spd || 1);
+          this.trailFx.push({ x: tp.x - nx * 12, y: tp.y - ny * 12, vx: -nx * 16, vy: -ny * 16, col: this._birdTrailColor(tbFx), t: 0, life: 0.55 + Math.random() * 0.25 });
+        }
+      }
+      for (const f of this.trailFx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; }
+      this.trailFx = this.trailFx.filter(f => f.t < f.life);
+      for (const bb of this.birds.concat(this.splitBirds || [])) { if (bb && bb._bounce && bb._bounce.t < 1) bb._bounce.t += dt * 1.6; }
+      if (this.beams && this.beams.length) { for (const bm of this.beams) bm.t += dt; this.beams = this.beams.filter(bm => bm.t < bm.life); }
       // particles / pops
       for (const pt of this.particles) {
         pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 420 * dt; pt.life -= dt;
@@ -1336,7 +1463,7 @@
       this.explosions = this.explosions.filter(ex => ex.t < ex.life);
       if (this.rings) {
         for (const r of this.rings) r.t += dt;
-        this.rings = this.rings.filter(r => r.t < 0.45);
+        this.rings = this.rings.filter(r => r.t < (r.life || 0.45));
       }
       // pig blinking + damage flash timers
       for (const pg of this.pigs) {
@@ -1462,6 +1589,7 @@
       this._drainExplosions();
       this.eggs = [];
       const used = this.activeBird;
+      if (used && used._launched && used._scoreStart !== undefined) used._earned = Math.max(0, this.score - used._scoreStart);
       if (used) { used.resting = true; if (used.body && offscreen) { try { Composite.remove(this.engine.world, used.body); } catch (e) {} used.body = null; } }
       if (this.pigsLeft <= 0) { this.state = 'won'; this.endTimer = 0; this.winBonusQueue = null; return; }
       const next = this.birdIndex + 1;
@@ -1481,55 +1609,100 @@
     }
 
     _finish(won) {
-      this.score += 0;
       const st = (CD.stars || {})[this.key] || { silverScore: 30000, goldScore: 45000 };
       const stars = won ? (this.score >= st.goldScore ? 3 : (this.score >= st.silverScore ? 2 : 1)) : 0;
-      const prev = (this.app && this.app.classicSave && this.app.classicSave[this.key]) || null;
+      const prev = (this.app && this.app.classicSave && !this.hybridTrial && this.app.classicSave[this.key]) || null;
       const oldBest = prev && prev.score ? prev.score : 0;
+      const details = [];
+      for (const b of this.birds) {
+        if (!b) continue;
+        if (b._launched && b._scoreStart !== undefined) details.push({ sprite: b.sprite, used: true, pts: b._earned || 0 });
+        else details.push({ sprite: b.sprite, used: false, bonus: SCORE_BIRD });
+      }
+      // Space-style result state (shade fade, star pops, score count-up, highscore badge, sparks)
       this.result = {
-        won: won, score: this.score, stars: stars, oldBest: oldBest, newHighscore: won && this.score > oldBest,
-        t: 0, starShown: [false, false, false], starAge: [9, 9, 9], sparks: []
+        won: won, score: this.score, stars: stars, oldBest: oldBest, newHighscore: won && this.score > oldBest, details: details,
+        t: 0, shade: 0, countT: 2.7, starShown: [false, false, false], starAge: [9, 9, 9], highT: -1, shakeT: 0, sparks: []
       };
-      if (won && this.app && this.app.recordClassicResult) this.app.recordClassicResult(this.key, this.score, stars);
+      if (won && !this.hybridTrial && this.app && this.app.recordClassicResult) this.app.recordClassicResult(this.key, this.score, stars);
       Sound.sfx(won ? 'level_complete' : 'level_failed', 0.5);
+      this._buildResultButtons();
+    }
+
+    /* Space-style result buttons: round icon buttons (menu / restart / next). */
+    _buildResultButtons() {
       this.resultButtons = [];
+      const res = this.result;
+      if (!res) return;
       const ws = H / 768;
-      const by = H * 0.86, sp = 150 * ws, bw = 96 * ws, bh = 96 * ws;
-      const items = won
-        ? [['BUTTON_MENU', () => this.app.backToClassicLevels()], ['BUTTON_RESTART', () => this.app.startClassicLevel(this.key)], ['BUTTON_NEXTLEVEL', () => this.app.nextClassicLevel(this.key)]]
-        : [['BUTTON_MENU', () => this.app.backToClassicLevels()], ['BUTTON_RESTART', () => this.app.startClassicLevel(this.key)]];
+      const spacing = 1024 * 0.1125 * ws;
+      const by = H * 0.825;
+      const backLab = () => { if (this.hybridTrial && this.app && this.app._openLab) this.app._openLab(); else if (this.app && this.app.backToClassicLevels) this.app.backToClassicLevels(); };
+      const restart = () => { if (this.hybridTrial && this.app && this.app.startHybridTrial) this.app.startHybridTrial(this.hybridTrial); else this.app.startClassicLevel(this.key, { skipIntro: true }); };
+      const next = () => { if (this.hybridTrial && this.app && this.app._openLab) this.app._openLab(); else this.app.nextClassicLevel(this.key); };
+      const items = res.won
+        ? [{ img: 'BTN_MENU', cb: backLab }, { img: 'BTN_RESTART', cb: restart }, { img: 'BTN_NEXT', cb: next }]
+        : [{ img: 'BTN_MENU', cb: backLab }, { img: 'BTN_RESTART', cb: restart }];
       const n = items.length;
+      const bw = 99 * ws, bh = 103 * ws;
       for (let i = 0; i < n; i++) {
-        const cx = W / 2 + (i - (n - 1) / 2) * sp;
-        const spr = Bank.has(items[i][0]) ? items[i][0] : null;
-        this.resultButtons.push({ x: cx - bw / 2, y: by - bh / 2, w: bw, h: bh, cx: cx, cy: by, sprite: spr, cb: items[i][1] });
+        const cx = W / 2 + (i - (n - 1) / 2) * spacing;
+        const it = items[i];
+        this.resultButtons.push({ x: cx - bw / 2, y: by - bh / 2, w: bw, h: bh, cx: cx, cy: by, img: it.img, cb: it.cb, hover: 0 });
       }
     }
 
     _buildPauseButtons() {
+      // Space-style pause panel builds its button hitboxes while drawing (slide animation aware)
       this.pauseButtons = [];
-      const ws = H / 768, by = H * 0.57, sp = 150 * ws, bw = 96 * ws, bh = 96 * ws;
-      const items = [['BUTTON_RESUME', () => { this.paused = false; }], ['BUTTON_RESTART', () => this.app.startClassicLevel(this.key)], ['BUTTON_MENU', () => this.app.backToClassicLevels()]];
-      for (let i = 0; i < items.length; i++) {
-        const cx = W / 2 + (i - 1) * sp;
-        const spr = Bank.has(items[i][0]) ? items[i][0] : null;
-        this.pauseButtons.push({ x: cx - bw / 2, y: by - bh / 2, w: bw, h: bh, cx: cx, cy: by, sprite: spr, cb: items[i][1] });
+    }
+
+    _spawnResultSparks(cx, cy, n, colors) {
+      const r = this.result;
+      if (!r) return;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 70 + Math.random() * 260;
+        r.sparks.push({
+          x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 70,
+          life: 0.4 + Math.random() * 0.5, max: 0.9,
+          color: colors[(Math.random() * colors.length) | 0], r: 2 + Math.random() * 3.2
+        });
       }
     }
 
     _updateResult(dt) {
       const r = this.result;
+      if (!r) return;
       r.t += dt;
+      r.shade = Math.min(0.65, (r.shade || 0) + dt * 2.4);
       const ws = H / 768;
       if (r.won) {
         for (let i = 0; i < 3; i++) {
           r.starAge[i] += dt;
-          const th = 0.45 + i * 0.55;
+          const th = (i + 0.5) / 1.25;
           if (r.stars > i && r.t >= th && !r.starShown[i]) {
             r.starShown[i] = true; r.starAge[i] = 0;
-            Sound.sfx('star_' + (i + 1), 0.55);
+            Sound.sfx('star_' + (i + 1), 0.6);
+            this._spawnResultSparks(W / 2 + (i - 1) * 1024 * 0.125 * ws, H * 0.375, 16, ['255,235,120', '255,255,255', '255,200,60']);
           }
         }
+        if (r.newHighscore && r.t >= r.countT + 1.0) {
+          if (r.highT < 0) {
+            r.highT = 0;
+            Sound.sfx('highscore', 0.6);
+            this._spawnResultSparks(W / 2 + 0.2 * 1024 * ws, H * 0.6, 20, ['255,235,120', '255,255,255', '255,190,60']);
+          } else r.highT += dt;
+          r.shakeT = r.highT < 0.25 ? 0.25 * (1 - r.highT / 0.25) : 0;
+        }
+      }
+      for (let i = r.sparks.length - 1; i >= 0; i--) {
+        const s = r.sparks[i];
+        s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 260 * dt; s.life -= dt;
+        if (s.life <= 0) r.sparks.splice(i, 1);
+      }
+      for (const b of (this.resultButtons || [])) {
+        const over = this.mouse.x >= b.x && this.mouse.x <= b.x + b.w && this.mouse.y >= b.y && this.mouse.y <= b.y + b.h;
+        b.hover += ((over ? 1 : 0) - b.hover) * Math.min(1, dt * 14);
       }
     }
 
@@ -1637,7 +1810,9 @@
       const r = Bank.getSprite(sprName);
       if (!r) return;
       const k = this._birdScale(b, sprName);
-      this._drawSpriteCentered(ctx, r, bp[0], bp[1], ang, sc * k, 1);
+      // subtle idle breathing while resting on the sling (Space-style lively bird)
+      const idle = (this.state === 'aim' && !this.dragging) ? (1 + 0.025 * Math.sin(this.time * 4 + (b.extra.ox || 0))) : 1;
+      this._drawSpriteCentered(ctx, r, bp[0], bp[1], ang, sc * k * idle, 1);
     }
 
     _drawWaitingBird(ctx, b) {
@@ -1645,12 +1820,22 @@
       if (this.state === 'enter' && this.birdEnter && this.birdEnter.bird === b) return;
       const p = this.w2s(b.extra.ox, b.extra.oy);
       if (p[0] < -120 || p[0] > W + 120 || p[1] < -120 || p[1] > H + 120) return;
-      const sprName = (b.defn.spriteBlink && Math.sin(this.time * 0.7 + b.extra.ox) > 0.985) ? b.defn.spriteBlink : (b.defn.sprite || b.sprite);
+      const cheering = (this.state === 'won' || (this.result && this.result.won));
+      let sprName = (b.defn.spriteBlink && Math.sin(this.time * 0.7 + b.extra.ox) > 0.985) ? b.defn.spriteBlink : (b.defn.sprite || b.sprite);
+      let hop = 0, tilt = 0;
+      if (cheering) {
+        const ph = this.time + (b.extra.sn || 0) * 0.3;
+        hop = Math.abs(Math.sin(ph * 6)) * 7 * this.cam.zoom;
+        tilt = Math.sin(ph * 6) * 0.08;
+        if (b.defn.spriteYell && Bank.has(b.defn.spriteYell)) sprName = b.defn.spriteYell;
+      } else {
+        hop = Math.sin(this.time * 2.4 + (b.extra.ox || 0) * 0.02) * 1.5 * this.cam.zoom;
+      }
       const r = Bank.getSprite(sprName);
       if (!r) return;
       const sc = this.cam.zoom;
       const k = this._birdScale(b, sprName);
-      this._drawSpriteCentered(ctx, r, p[0], p[1], 0, sc * k, 1);
+      this._drawSpriteCentered(ctx, r, p[0], p[1] - hop, tilt, sc * k, 1);
     }
 
     _drawFlyingBird(ctx, b) {
@@ -1660,8 +1845,10 @@
       const sc = this.cam.zoom;
       const vel = b.body.velocity;
       const spd = Math.hypot(vel.x, vel.y);
+      const spdPx = spd * 60;
       let ang = p.ang;
       let sprName = b.sprite;
+      let hop = 0, tilt = 0, winged = false;
       if (b.inflated) {
         sprName = b.inflateSprite || (b.defn && b.defn.spriteSpecial) || b.sprite;
         const r0 = Bank.getSprite(sprName);
@@ -1671,9 +1858,16 @@
           return;
         }
       }
-      if (b.eggSprite && Bank.has(b.eggSprite)) {
+      const cheering = (this.state === 'won' || (this.result && this.result.won));
+      if (cheering && spdPx < 170 && !b.boomerang) {
+        // Space-style cheering bird: hops with alternating tilt when the level is cleared
+        const ph = this.time + (b.extra.sn || 0) * 0.3;
+        hop = Math.abs(Math.sin(ph * 6)) * 7 * sc;
+        tilt = Math.sin(ph * 6) * 0.08;
+        if (b.defn.spriteYell && Bank.has(b.defn.spriteYell)) sprName = b.defn.spriteYell;
+      } else if (b.eggSprite && Bank.has(b.eggSprite)) {
         sprName = b.eggSprite;
-        if (spd > 30) ang = Math.atan2(vel.y, vel.x);
+        if (spdPx > 30) ang = Math.atan2(vel.y, vel.x);
       } else if (b.boostSprite && Bank.has(b.boostSprite)) {
         sprName = b.boostSprite;
         ang = Math.atan2(vel.y, vel.x);
@@ -1683,17 +1877,35 @@
       } else if (b._fuse != null && !b.used && b.specialty === 'BOMB') {
         const fs = b._fuse > 1.0 ? 'BIRD_GREY_1' : (b._fuse > 0.45 ? 'BIRD_GREY_2' : 'BIRD_GREY_3');
         sprName = Bank.has(fs) ? fs : (b.defn.spriteCollision || sprName);
-        if (spd > 30) ang = Math.atan2(vel.y, vel.x);
-      } else if (b.hit && !b._launched) sprName = b.defn.spriteCollision || sprName;
-      else if (b.hit) sprName = b.defn.spriteCollision || sprName;
-      else if (b.defn.spriteFlying) sprName = b.defn.spriteFlying;
+        if (spdPx > 30) ang = Math.atan2(vel.y, vel.x);
+      } else if (b.hit) sprName = b.defn.spriteCollision || sprName;
+      else if (b.defn.spriteFlying && Bank.has(b.defn.spriteFlying)) sprName = b.defn.spriteFlying;
+      else winged = true;
       const r = Bank.getSprite(sprName);
       if (!r) return;
-      if (spd > 40 && !b.hit && !b.boomerang) {
+      if (spdPx > 40 && !b.hit && !b.boomerang && !cheering) {
         ang = Math.atan2(vel.y, vel.x);
       }
       const k = this._birdScale(b, sprName);
-      this._drawSpriteCentered(ctx, r, sp[0], sp[1], ang, sc * k, 1);
+      // Space-style squash/bounce on impact + wing-flap while flying
+      let sx = 1, sy = 1;
+      if (b._bounce && b._bounce.t < 1) {
+        const bb = b._bounce;
+        const amp = bb.amp * (1 - bb.t);
+        const osc = Math.sin(bb.t * (bb.freq * 5 + bb.amp * 100)) * amp;
+        sx = 1 + osc; sy = 1 - osc;
+      }
+      if (winged && this.state === 'flying' && !b.hit && !cheering) {
+        const fl = Math.sin(this.time * 34 + (b.extra.sn || 0)) * 0.055;
+        sx *= 1 + fl; sy *= 1 - fl;
+      }
+      const kk = sc * k;
+      ctx.save();
+      ctx.translate(sp[0], sp[1] - hop);
+      if (ang + tilt) ctx.rotate(ang + tilt);
+      ctx.scale(sx, sy);
+      ctx.drawImage(r.canvas, -r.w * kk / 2, -r.h * kk / 2, r.w * kk, r.h * kk);
+      ctx.restore();
     }
 
     _drawAimDots(ctx) {
@@ -1721,8 +1933,8 @@
       ClassicArt.drawGround(ctx, this.themeName, { x: cam.x + this.panX, y: cam.y + this.panY, zoom: cam.zoom, anchorOffsetX: 0 });
       // world entities
       this._drawEntitiesOnly(ctx);
-      // HUD
-      this._drawHud(ctx);
+      // HUD (hidden while paused, matching Space)
+      if (!this.paused) this._drawHud(ctx);
       // pause overlay
       if (this.pauseT > 0.01) this._drawPause(ctx);
       // result overlay
@@ -1819,6 +2031,42 @@
       }
       this._drawAimDots(ctx);
       this._drawSling(ctx, 'front');
+      // Space-style luminous flight trail (additive colored glow puffs)
+      for (const f of (this.trailFx || [])) {
+        const sp = this.w2s(f.x, f.y);
+        if (sp[0] < -80 || sp[0] > W + 80 || sp[1] < -80 || sp[1] > H + 80) continue;
+        const k = clamp(f.t / f.life, 0, 1);
+        const rad = Math.max(5, (7 + 26 * (1 - k)) * cam.zoom * 1.5);
+        const ga = (1 - k) * 0.65;
+        const gr = ctx.createRadialGradient(sp[0], sp[1], 0, sp[0], sp[1], rad);
+        gr.addColorStop(0, 'rgba(' + f.col + ',' + ga + ')');
+        gr.addColorStop(0.55, 'rgba(' + f.col + ',' + (ga * 0.45) + ')');
+        gr.addColorStop(1, 'rgba(' + f.col + ',0)');
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = gr;
+        ctx.beginPath(); ctx.arc(sp[0], sp[1], rad, 0, 6.2832); ctx.fill();
+        ctx.restore();
+        ctx.globalAlpha = (1 - k) * 0.55;
+        ctx.fillStyle = 'rgb(' + f.col + ')';
+        ctx.beginPath(); ctx.arc(sp[0], sp[1], Math.max(1, 4 * (1 - k) * cam.zoom * 1.5), 0, 6.2832); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      // laser weapon beams (hybrid birds)
+      for (const bm of (this.beams || [])) {
+        const a = this.w2s(bm.x1, bm.y1), b2 = this.w2s(bm.x2, bm.y2);
+        const k = clamp(bm.t / bm.life, 0, 1);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(255,90,70,' + (0.9 * (1 - k)) + ')';
+        ctx.lineWidth = Math.max(2, 13 * (1 - k) * cam.zoom);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b2[0], b2[1]); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,240,190,' + (0.95 * (1 - k)) + ')';
+        ctx.lineWidth = Math.max(1, 4 * (1 - k) * cam.zoom);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b2[0], b2[1]); ctx.stroke();
+        ctx.restore();
+      }
       // particles
       for (const pt of this.particles) {
         const sp = this.w2s(pt.x, pt.y);
@@ -1850,13 +2098,22 @@
         ctx.globalAlpha = 1;
       }
       if (this.rings) {
+        // Space-style sonic / special shockwave rings: white outer + cyan inner ring
         for (const r of this.rings) {
           const sp = this.w2s(r.x, r.y);
-          const k = Math.min(1, r.t / 0.45);
-          ctx.globalAlpha = (1 - k) * 0.85;
-          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6 * (1 - k) + 1;
-          ctx.beginPath(); ctx.arc(sp[0], sp[1], r.r * cam.zoom * (0.25 + 0.75 * k), 0, 6.2832); ctx.stroke();
-          ctx.globalAlpha = 1;
+          const life = r.life || 0.45;
+          const k = clamp(r.t / life, 0, 1);
+          const rad = r.r * cam.zoom * (0.25 + 0.75 * k);
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, 1 - k) * 0.78;
+          ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+          ctx.lineWidth = Math.max(2, 6 * (1 - k) * cam.zoom);
+          ctx.beginPath(); ctx.arc(sp[0], sp[1], rad, 0, 6.2832); ctx.stroke();
+          ctx.globalAlpha = Math.max(0, 1 - k) * 0.38;
+          ctx.strokeStyle = 'rgba(120,200,255,0.95)';
+          ctx.lineWidth = Math.max(1, 3 * (1 - k) * cam.zoom);
+          ctx.beginPath(); ctx.arc(sp[0], sp[1], rad * 0.88, 0, 6.2832); ctx.stroke();
+          ctx.restore();
         }
       }
       // score pops (world) + win bird bonus pops
@@ -1888,176 +2145,296 @@
       ctx.restore();
     }
 
+    _levelLabel() {
+      if (this.meta && this.meta.label) return this.meta.label;
+      return this.key || '';
+    }
+
+    /* Unified Space-style HUD: round pause/restart top-left, SCORE readout top-right, hint pill. */
     _drawHud(ctx) {
-      const t = this.time;
-      // score top-right with pulsing scale
       const ws = H / 768;
-      const pulse = 1 + 0.12 * this.scorePulse;
+      const bs = ws * 0.66;
+      const hovP = this._inRect(this.mouse.x, this.mouse.y, this.btnPause);
+      const hovR = this._inRect(this.mouse.x, this.mouse.y, this.btnRestart);
+      this._withSpace(() => {
+        if (Bank.has('BTN_PAUSE')) Bank.draw(ctx, 'BTN_PAUSE', this.btnPause.cx, this.btnPause.cy, 0, bs * (1 + 0.07 * (hovP ? 1 : 0)));
+        else { ctx.fillStyle = '#4caf50'; ctx.beginPath(); ctx.arc(this.btnPause.cx, this.btnPause.cy, 99 * bs * 0.45, 0, 6.2832); ctx.fill(); }
+        if (Bank.has('BTN_RESTART')) Bank.draw(ctx, 'BTN_RESTART', this.btnRestart.cx, this.btnRestart.cy, 0, bs * (1 + 0.07 * (hovR ? 1 : 0)));
+        else { ctx.fillStyle = '#4caf50'; ctx.beginPath(); ctx.arc(this.btnRestart.cx, this.btnRestart.cy, 99 * bs * 0.45, 0, 6.2832); ctx.fill(); }
+      });
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold 15px "Arial Black", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.fillText('SCORE', W - 24, 22);
+      const disp = Math.round(this.scoreShown === undefined ? this.score : this.scoreShown);
+      const sp = 1 + (this.scorePulse || 0) * 0.16;
       ctx.save();
-      ctx.textAlign = 'right'; ctx.textBaseline = 'top';
-      ctx.font = '900 ' + Math.round(44 * ws * pulse) + 'px "Arial Black", "Microsoft YaHei", sans-serif';
-      ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(30,20,10,0.85)';
-      const scoreTxt = String(Math.round(this.scoreShown));
-      ctx.strokeText(scoreTxt, W - 24, 16);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(scoreTxt, W - 24, 16);
+      ctx.translate(W - 24, 54);
+      ctx.scale(sp, sp);
+      ctx.font = '900 38px "Arial Black", "Microsoft YaHei", sans-serif';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(10,20,40,0.75)'; ctx.lineWidth = 6;
+      ctx.strokeText(String(disp), 0, 0);
+      ctx.fillStyle = this.scorePulse > 0.05 ? '#fff6c4' : '#ffffff';
+      ctx.fillText(String(disp), 0, 0);
       ctx.restore();
-      // round HUD buttons: pause / restart (official INGAME_BUTTON_* sprites, fallback drawn circles)
-      const drawRound = (rect, sprName, icon, hoverBoost) => {
-        const cx = rect.x + rect.w / 2, cy = rect.y + rect.h / 2, rr = rect.w / 2;
-        const spr = sprName ? Bank.getSprite(sprName) : null;
-        if (spr) {
-          const k = (rect.w / spr.w) * (hoverBoost ? 1.07 : 1);
-          ctx.drawImage(spr.canvas, cx - spr.w * k / 2, cy - spr.h * k / 2, spr.w * k, spr.h * k);
-          return;
-        }
-        ctx.save();
-        ctx.fillStyle = 'rgba(0,0,0,0.28)';
-        ctx.beginPath(); ctx.arc(cx, cy + 2, rr, 0, 6.2832); ctx.fill();
-        ctx.fillStyle = hoverBoost ? '#ffd24a' : '#f6b21b';
-        ctx.strokeStyle = '#7a4a0a'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.arc(cx, cy, rr - 2, 0, 6.2832); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#5a2e05';
-        if (icon === 'pause') {
-          ctx.fillRect(cx - 12, cy - 15, 8, 30); ctx.fillRect(cx + 4, cy - 15, 8, 30);
-        } else {
-          ctx.lineWidth = 6; ctx.strokeStyle = '#5a2e05';
-          ctx.beginPath(); ctx.arc(cx, cy, 14, -0.4, Math.PI * 1.45); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(cx + 14, cy - 14); ctx.lineTo(cx + 18, cy - 1); ctx.lineTo(cx + 5, cy - 4); ctx.closePath(); ctx.fill();
-        }
-        ctx.restore();
-      };
-      drawRound(this.btnPause, this.btnPause.sprite, 'pause', this._inRect(this.mouse.x, this.mouse.y, this.btnPause));
-      drawRound(this.btnRestart, this.btnRestart.sprite, 'restart', this._inRect(this.mouse.x, this.mouse.y, this.btnRestart));
-      // level label bottom-left
-      if (this.meta && this.meta.label) {
-        ctx.save();
-        ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
-        ctx.font = '900 ' + Math.round(22 * ws) + 'px "Arial Black", "Microsoft YaHei", sans-serif';
-        ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(30,20,10,0.7)';
-        ctx.strokeText(this.meta.label, 20, H - 14);
-        ctx.fillStyle = '#ffffff'; ctx.fillText(this.meta.label, 20, H - 14);
-        ctx.restore();
-      }
-      // bird ability hint while flying
-      if (this.state === 'flying' && this.activeBird && !this.activeBird.used) {
-        const sp = this.activeBird.specialty;
-        const hints = { BOMB: '点击引爆!', CLUSTER_BOMB: '点击分裂!', CLUSTER_BOMB_EXPLODE: '点击分裂!', BOOST: '点击加速!', GRENADE: '点击投蛋!', BOOMERANG: '点击回旋!', SOUND: '点击冲击波!', BUBBLES: '点击泡泡!', PUFFER: this.activeBird.inflated ? '再点一下爆破!' : '点击充气!', GLOBE: this.activeBird.inflated ? '再点一下爆破!' : '点击充气!' };
-        const hint = hints[sp];
+      const b = this.activeBird;
+      if (this.state === 'flying' && b && b.specialty && !b.used) {
+        const hints = {
+          BOMB: '点击引爆！', CLUSTER_BOMB: '点击分裂成三只！', CLUSTER_BOMB_EXPLODE: '点击分裂成三只！',
+          BOOST: '点击冲刺加速！', GRENADE: '点击投下蛋！', BOOMERANG: '点击回旋！', SOUND: '点击发出冲击波！',
+          BUBBLES: '点击释放泡泡！', PUFFER: b.inflated ? '再点一下爆破！' : '点击充气！',
+          GLOBE: b.inflated ? '再点一下爆破！' : '点击充气！', LASER: '点击发射激光！'
+        };
+        const hint = hints[b.specialty];
         if (hint) {
-          ctx.save();
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.font = '900 ' + Math.round(26 * ws) + 'px "Arial Black", "Microsoft YaHei", sans-serif';
-          const a = 0.75 + 0.25 * Math.sin(t * 8);
-          ctx.globalAlpha = a;
-          ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(30,20,10,0.8)';
-          ctx.strokeText(hint, W / 2, H - 66);
-          ctx.fillStyle = '#ffe85a'; ctx.fillText(hint, W / 2, H - 66);
-          ctx.restore();
+          ctx.font = 'bold 22px "Microsoft YaHei", sans-serif';
+          const tw = ctx.measureText(hint).width;
+          ctx.beginPath(); roundRectPath(ctx, W / 2 - tw / 2 - 18, H - 70, tw + 36, 42, 10);
+          ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(hint, W / 2, H - 49);
         }
       }
+      ctx.textAlign = 'left';
     }
 
+    /* Space-style pause page: sliding left panel with Space sprites + round icon buttons. */
     _drawPause(ctx) {
-      const k = this.pauseT;
-      ctx.save();
-      ctx.fillStyle = 'rgba(0,0,0,' + (0.55 * k) + ')';
-      ctx.fillRect(0, 0, W, H);
-      ctx.globalAlpha = k;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = '900 54px "Arial Black", "Microsoft YaHei", sans-serif';
-      ctx.lineJoin = 'round'; ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(40,20,5,0.9)';
-      ctx.strokeText('PAUSED', W / 2, H * 0.27);
-      ctx.fillStyle = '#ffe85a'; ctx.fillText('PAUSED', W / 2, H * 0.27);
-      const ws = H / 768, bw = 110 * ws, bh = 130 * ws;
-      for (const b of this.pauseButtons) {
-        const r = b.sprite ? Bank.getSprite(b.sprite) : null;
-        const hov = this._inRect(this.mouse.x, this.mouse.y, b);
-        const sc = (bw / Math.max(1, r ? r.w : 100)) * (hov ? 1.08 : 1);
-        if (r) Bank.draw(ctx, b.sprite, b.cx, b.cy, 0, sc);
-        else {
-          ctx.fillStyle = '#f6b21b'; ctx.strokeStyle = '#7a4a0a'; ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.arc(b.cx, b.cy, bw / 2, 0, 6.2832); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#fff'; ctx.font = '900 20px "Microsoft YaHei", sans-serif';
-          ctx.fillText(b.sprite === 'LS_BACK_BUTTON' ? '←' : (b.cb ? '' : ''), b.cx, b.cy);
+      const t = this.pauseT;
+      if (t <= 0) return;
+      const ws = H / 768;
+      this._withSpace(() => {
+        const outline = Bank.getSprite('MENU_PAUSE_BG');
+        const totalW = (outline ? outline.w : 283) * ws;
+        const outlineH = outline ? outline.h : 767;
+        ctx.fillStyle = 'rgba(0,0,0,' + (0.55 * t) + ')';
+        ctx.fillRect(0, 0, W, H);
+        const fx = (t - 1) * totalW;
+        ctx.save();
+        ctx.translate(fx, 0);
+        const fillH = H / outlineH;
+        const bg = Bank.getSprite('MENU_PAUSE_BACKGROUND');
+        if (bg) ctx.drawImage(bg.canvas, totalW / 2 - bg.ax * ws, H / 2 - bg.ay * fillH, bg.w * ws, bg.h * fillH);
+        const stars = Bank.getSprite('MENU_PAUSE_STARS');
+        if (stars) ctx.drawImage(stars.canvas, totalW / 2 - stars.ax * ws, H / 2 - stars.ay * fillH, stars.w * ws, stars.h * fillH);
+        if (outline) ctx.drawImage(outline.canvas, totalW / 2 - outline.ax * ws, H / 2 - outline.ay * fillH, outline.w * ws, outline.h * fillH);
+        const frameTop = Bank.getSprite('FRAME_MENU_TOP');
+        const offX = 82 * 0.1 * ws;
+        const offY = 86 * 0.1 * ws + Math.max(0, H / outlineH - 1) * (frameTop ? frameTop.h : 16);
+        const cw = totalW - offX;
+        const chh = H - offY - 82 * 0.5 * ws;
+        const resume = { x: offX + 41 * ws, y: offY + 43 * ws };
+        const help = { x: offX + cw * 0.5 + 41 * ws, y: offY + chh - 41 * ws };
+        const restart = { x: (resume.x + help.x) / 2, y: offY + H * 0.5 - 103 * ws };
+        const menu = { x: restart.x, y: restart.y + 103 * 1.2 * ws };
+        const sounds = { x: resume.x, y: help.y };
+        this.pauseButtons = [];
+        const addBtn = (name, pt, size, cb) => {
+          const r = Bank.getSprite(name);
+          const w = (r ? r.w : size[0]) * ws, h = (r ? r.h : size[1]) * ws;
+          const rect = { x: fx + pt.x - w / 2, y: pt.y - h / 2, w: w, h: h };
+          const hov = this._inRect(this.mouse.x, this.mouse.y, rect);
+          if (r) Bank.draw(ctx, name, pt.x, pt.y, 0, ws * (1 + 0.07 * hov));
+          this.pauseButtons.push({ x: rect.x, y: rect.y, w, h, cb });
+        };
+        addBtn('BTN_RESUME_SMALL', resume, [82, 86], () => { this.paused = false; this.showHelp = false; });
+        addBtn('BTN_RESTART', restart, [99, 103], () => {
+          if (this.hybridTrial && this.app && this.app.startHybridTrial) this.app.startHybridTrial(this.hybridTrial);
+          else this.app.startClassicLevel(this.key, { skipIntro: true });
+        });
+        addBtn('BTN_MENU', menu, [99, 103], () => {
+          if (this.hybridTrial && this.app && this.app._openLab) this.app._openLab();
+          else this.app.backToClassicLevels();
+        });
+        addBtn(Sound.enabled ? 'BTN_SFX_SMALL' : 'BTN_SFX_OFF_SMALL', sounds, [82, 86], () => { Sound.toggle(); });
+        addBtn('BTN_HELP_SMALL', help, [82, 86], () => { this.showHelp = !this.showHelp; });
+        const label = this._levelLabel();
+        ctx.font = '900 ' + Math.round(34 * ws) + 'px "Arial Black", "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round'; ctx.lineWidth = 6 * ws;
+        ctx.strokeStyle = '#1f3d12'; ctx.strokeText(label, offX + cw * 0.65, resume.y);
+        ctx.fillStyle = '#8ee23a'; ctx.fillText(label, offX + cw * 0.65, resume.y);
+        ctx.textAlign = 'left';
+        if (this.showHelp) {
+          ctx.fillStyle = 'rgba(8,16,32,0.86)';
+          ctx.fillRect(fx, 0, W - fx, H);
+          const lines = [
+            '玩法说明',
+            '按住弹弓上的小鸟向后拖拽，松手即可发射',
+            '飞行途中点击 / 空格：释放小鸟必杀技',
+            '鼠标右键或中键拖拽：平移镜头 · WASD：移动镜头',
+            '滚轮：缩放视野 · C：重置视角',
+            'R：快速重开 · ESC：暂停 / 继续',
+            '',
+            '点击任意处关闭'
+          ];
+          ctx.textAlign = 'center';
+          lines.forEach((s, i) => {
+            ctx.font = (i === 0 ? 'bold 34px' : 'bold 22px') + ' "Microsoft YaHei", sans-serif';
+            ctx.fillStyle = i === 0 ? '#ffe680' : (i === lines.length - 1 ? 'rgba(255,255,255,0.7)' : '#ffffff');
+            ctx.fillText(s, (W + fx) / 2, H / 2 - 150 + i * 44);
+          });
+          ctx.textAlign = 'left';
+          this.pauseButtons.unshift({ x: fx, y: 0, w: W - fx, h: H, cb: () => { this.showHelp = false; } });
         }
-      }
-      ctx.restore();
+        ctx.restore();
+        ctx.textAlign = 'left';
+      });
     }
 
+    /* Space-style result screen: official backdrop, popping stars, score count-up, bird breakdown. */
     _drawResult(ctx) {
       const r = this.result;
       if (!r) return;
-      const k = Math.min(1, r.t / 0.35);
       const ws = H / 768;
-      ctx.save();
-      ctx.fillStyle = 'rgba(0,0,0,' + (0.58 * k) + ')';
+      const refW = 1024;
+      ctx.fillStyle = 'rgba(0,0,0,' + (r.shade || 0).toFixed(3) + ')';
       ctx.fillRect(0, 0, W, H);
-      // wooden panel
-      const pw = 760 * ws, ph = 420 * ws, px = (W - pw) / 2, py = H * 0.12;
-      ctx.globalAlpha = k;
-      ctx.fillStyle = '#8b4f1c';
-      ctx.strokeStyle = '#3d2108'; ctx.lineWidth = 8;
-      ctx.beginPath();
-      roundRectPath(ctx, px, py, pw, ph, 26); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,220,150,0.12)';
-      ctx.beginPath(); roundRectPath(ctx, px + 12, py + 10, pw - 24, ph * 0.34, 18); ctx.fill();
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = '900 ' + Math.round(46 * ws) + 'px "Arial Black", "Microsoft YaHei", sans-serif';
-      ctx.lineJoin = 'round'; ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(40,20,5,0.95)';
-      const title = r.won ? 'LEVEL CLEARED!' : 'LEVEL FAILED!';
-      ctx.strokeText(title, W / 2, py + 62 * ws);
-      ctx.fillStyle = r.won ? '#ffe85a' : '#ff9a7a';
-      ctx.fillText(title, W / 2, py + 62 * ws);
-      // stars (official BIG_STAR_1/2/3 art; un-earned slots are dimmed silhouettes)
-      if (r.won) {
-        for (let i = 0; i < 3; i++) {
-          const cx = W / 2 + (i - 1) * 118 * ws, cy = py + 162 * ws;
-          const shown = r.starShown[i];
-          const pop = shown ? Math.min(1, r.starAge[i] / 0.28) : 0;
-          const got = r.stars > i;
-          const sprName = i === 0 ? 'BIG_STAR_2' : (i === 1 ? 'BIG_STAR_3' : 'BIG_STAR_1');
-          const rs = Bank.getSprite(sprName);
-          const baseSize = 150 * ws;
-          const size = baseSize * (got ? 1 : 0.78) * (shown ? (0.55 + 0.45 * pop) : 1) * (got ? 1.06 : 1);
-          if (rs) {
+      let shx = 0, shy = 0;
+      if (r.shakeT > 0) {
+        const k = r.shakeT / 0.25;
+        shx = (Math.random() * 2 - 1) * 7 * k;
+        shy = (Math.random() * 2 - 1) * 7 * k;
+      }
+      ctx.save();
+      ctx.translate(shx, shy);
+      this._withSpace(() => {
+        if (Bank.has('MENU_LEVEL_END_BACKGROUND')) Bank.draw(ctx, 'MENU_LEVEL_END_BACKGROUND', W / 2, H / 2, 0, ws);
+        if (Bank.has('MENU_LEVEL_END_STARS')) Bank.draw(ctx, 'MENU_LEVEL_END_STARS', W / 2, H / 2, 0, ws);
+        if (Bank.has('MENU_RESULT_BG')) {
+          const fr = Bank.getSprite('MENU_RESULT_BG');
+          if (fr) {
             ctx.save();
-            if (!got) ctx.globalAlpha = k * 0.35;
-            ctx.drawImage(rs.canvas, cx - size / 2, cy - size / 2, size, size * rs.h / rs.w);
+            ctx.translate(W / 2, H / 2);
+            ctx.scale(ws, H / fr.h);
+            ctx.drawImage(fr.canvas, -fr.ax, -fr.ay);
             ctx.restore();
-          } else {
-            drawStar(ctx, cx, cy, size * 0.42, size * 0.2, 5, got ? '#ffd928' : 'rgba(40,24,10,0.55)', got ? '#a86a00' : 'rgba(0,0,0,0.4)');
           }
         }
-      }
-      // score
-      ctx.font = '900 ' + Math.round(40 * ws) + 'px "Arial Black", "Microsoft YaHei", sans-serif';
-      ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(40,20,5,0.95)';
-      const scTxt = 'SCORE  ' + r.score;
-      ctx.strokeText(scTxt, W / 2, py + 246 * ws);
-      ctx.fillStyle = '#ffffff'; ctx.fillText(scTxt, W / 2, py + 246 * ws);
-      if (r.newHighscore) {
-        ctx.font = '900 ' + Math.round(22 * ws) + 'px "Arial Black", sans-serif';
-        ctx.fillStyle = '#9dfb6a';
-        ctx.fillText('NEW BEST SCORE!', W / 2, py + 286 * ws);
-      }
-      // round buttons
-      const bw = 92 * ws, bh = 112 * ws;
-      for (const b of (this.resultButtons || [])) {
-        const hov = this._inRect(this.mouse.x, this.mouse.y, b);
-        const r0 = b.sprite ? Bank.getSprite(b.sprite) : null;
-        if (r0) {
-          const sc = (bw / Math.max(1, r0.w)) * (hov ? 1.08 : 1);
-          Bank.draw(ctx, b.sprite, b.cx, b.cy, 0, sc);
-        } else {
-          ctx.fillStyle = hov ? '#ffd24a' : '#f6b21b'; ctx.strokeStyle = '#7a4a0a'; ctx.lineWidth = 5;
-          ctx.beginPath(); ctx.arc(b.cx, b.cy, bw / 2, 0, 6.2832); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#5a2e05'; ctx.font = '900 34px "Arial Black", sans-serif';
-          const glyph = b.sprite === 'LS_BACK_BUTTON' || b.sprite === 'BTN_MENU' ? '☰' : (b.sprite === 'BTN_RESTART' || b.sprite === 'MENU_RESTART_EN' ? '↻' : '➜');
-          ctx.fillText(glyph, b.cx, b.cy + 2);
+      });
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      const title = r.won ? '关卡完成!' : '关卡失败!';
+      const ty = H * (r.won ? 0.12 : 0.15);
+      ctx.font = '900 ' + Math.round(46 * ws * 1.1) + 'px "Arial Black", "Microsoft YaHei", sans-serif';
+      ctx.strokeStyle = '#16243f'; ctx.lineWidth = 10;
+      ctx.strokeText(title, W / 2, ty);
+      const tg = ctx.createLinearGradient(0, ty - 28, 0, ty + 28);
+      tg.addColorStop(0, r.won ? '#fff8c8' : '#ffdede');
+      tg.addColorStop(1, r.won ? '#ffc93c' : '#ff8a8a');
+      ctx.fillStyle = tg;
+      ctx.fillText(title, W / 2, ty);
+      if (r.won) {
+        const starY = H * 0.375;
+        const spacing = refW * 0.125 * ws;
+        this._withSpace(() => {
+          for (let i = 0; i < 3; i++) {
+            const cx = W / 2 + (i - 1) * spacing;
+            const shown = r.starShown[i];
+            const base = shown ? ('BIG_STAR_' + (i + 1)) : ('BIG_STAR_EMPTY_' + (i + 1));
+            let sc = ws * 1.02;
+            if (shown && r.starAge[i] < 0.38) {
+              const k = r.starAge[i] / 0.38;
+              sc *= 1 + 0.55 * Math.sin(k * Math.PI) * (1 - k * 0.35);
+            }
+            if (Bank.has(base)) Bank.draw(ctx, base, cx, starY, 0, sc);
+            else {
+              ctx.fillStyle = shown ? '#ffd740' : '#44506a';
+              ctx.beginPath(); ctx.arc(cx, starY, 36 * ws, 0, 6.2832); ctx.fill();
+            }
+          }
+        });
+        const countT = r.countT || 2.7;
+        const shownScore = r.t < countT ? Math.floor(r.score * Math.min(1, r.t / countT)) : r.score;
+        ctx.font = '900 ' + Math.round(46 * ws * 1.05) + 'px "Arial Black", "Microsoft YaHei", sans-serif';
+        ctx.strokeStyle = '#16243f'; ctx.lineWidth = 9;
+        ctx.strokeText(String(shownScore), W / 2, H * 0.555);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(String(shownScore), W / 2, H * 0.555);
+        if (r.newHighscore && r.oldBest > 0 && r.t >= countT + 1.0) {
+          ctx.font = 'bold ' + Math.round(18 * ws) + 'px "Microsoft YaHei", sans-serif';
+          ctx.strokeStyle = 'rgba(10,18,32,0.85)'; ctx.lineWidth = 5;
+          const bestTxt = '原最高分 ' + r.oldBest;
+          ctx.strokeText(bestTxt, W / 2, H * 0.648);
+          ctx.fillStyle = '#ffe680';
+          ctx.fillText(bestTxt, W / 2, H * 0.648);
         }
+        if (r.details && r.details.length && r.t > countT * 0.55) {
+          const n = r.details.length;
+          const sp2 = Math.min(104 * ws, (W * 0.64) / Math.max(1, n));
+          const bx0 = W / 2 - (n - 1) * sp2 / 2;
+          const rowY = H * 0.70;
+          for (let i = 0; i < n; i++) {
+            const d = r.details[i];
+            const age = r.t - (countT * 0.55 + i * 0.08);
+            if (age <= 0) continue;
+            const pop = age < 0.22 ? (0.35 + 0.65 * Math.min(1, age / 0.22)) : 1;
+            const ix = bx0 + i * sp2;
+            ctx.globalAlpha = Math.min(1, age / 0.16);
+            const spr = d.sprite ? Bank.getSprite(d.sprite) : null;
+            if (spr) {
+              const k = (44 * ws * pop) / Math.max(1, Math.max(spr.w, spr.h));
+              ctx.drawImage(spr.canvas, ix - spr.w * k / 2, rowY - 6 * ws - spr.h * k / 2, spr.w * k, spr.h * k);
+            } else {
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath(); ctx.arc(ix, rowY - 6 * ws, 15 * ws * pop, 0, 6.2832); ctx.fill();
+            }
+            const txt = d.used ? String(d.pts) : ('+' + d.bonus);
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.font = '900 ' + Math.round(19 * ws) + 'px "Arial Black", "Microsoft YaHei", sans-serif';
+            ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(12,22,40,0.9)';
+            ctx.strokeText(txt, ix, rowY + 30 * ws);
+            ctx.fillStyle = d.used ? (d.pts > 0 ? '#ffffff' : 'rgba(255,255,255,0.45)') : '#ffe680';
+            ctx.fillText(txt, ix, rowY + 30 * ws);
+          }
+          ctx.globalAlpha = 1;
+          ctx.textAlign = 'left';
+        }
+        if (r.newHighscore && r.highT >= 0) {
+          const hx = W / 2 + 0.27 * refW * ws, hy = H * 0.6, lt = r.highT;
+          let sc = ws * 1.02;
+          if (lt < 0.45) {
+            const k = lt / 0.45;
+            sc = ws * (0.25 + 1.02 * (1 - Math.pow(1 - k, 3)) + 0.28 * Math.sin(k * Math.PI));
+          }
+          const wob = lt < 0.45 ? Math.sin(lt * 26) * 0.07 * (1 - lt / 0.45) : 0;
+          this._withSpace(() => { if (Bank.has('NEW_HIGHSCORE_BADGE')) Bank.draw(ctx, 'NEW_HIGHSCORE_BADGE', hx, hy, wob, sc); });
+        }
+      } else {
+        this._withSpace(() => {
+          const frame = 1 + (Math.floor(r.t / 0.07) % 6);
+          const pname = 'PIG_FAIL_LEVEL_' + frame;
+          const px = W / 2, py = H * 0.37 - 25 * Math.sin(r.t) * ws;
+          if (Bank.has(pname)) Bank.draw(ctx, pname, px, py, 0, ws * 1.12);
+          else if (Bank.has('PIG_LAUGHING_FAILED_' + frame)) Bank.draw(ctx, 'PIG_LAUGHING_FAILED_' + frame, px, py, 0, ws * 1.12);
+        });
       }
+      this._withSpace(() => {
+        for (const s of r.sparks) {
+          const sa = Math.max(0, s.life / s.max);
+          const gold = String(s.color || '').startsWith('255,2');
+          const spr = gold ? 'PARTICLE_GOLD_SHINE' : 'PARTICLE_WHITE_SHINE';
+          if (Bank.has(spr)) {
+            const sc = ws * (0.45 + 0.75 * sa) * (0.7 + s.r / 7);
+            Bank.draw(ctx, spr, s.x, s.y, s.life * 2 + s.x * 0.01, sc, sa);
+          } else {
+            ctx.globalAlpha = sa;
+            ctx.fillStyle = 'rgb(' + s.color + ')';
+            ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.2832); ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
+        for (const b of (this.resultButtons || [])) {
+          const sc = ws * (1 + 0.08 * (b.hover || 0));
+          if (Bank.has(b.img)) Bank.draw(ctx, b.img, b.cx, b.cy, 0, sc);
+          else {
+            ctx.fillStyle = '#4caf50';
+            ctx.beginPath(); ctx.arc(b.cx, b.cy, b.w / 2, 0, 6.2832); ctx.fill();
+          }
+        }
+      });
       ctx.restore();
+      ctx.textAlign = 'left';
     }
   }
 

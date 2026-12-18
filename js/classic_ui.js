@@ -278,7 +278,8 @@
   const STORY_PAGES = [
     ['c1', 'c2', 'c3', 'b1', 's1', 's2', 's3', 's4', 's5', 's6', 'b2'],
     ['c4', 'c5', 'c6', 'c7', 'c8', 'b3'],
-    ['se1', 'se2', 'se3', 'se4', 'se5', 'se6', 'se7', 'se8', 'se9', 'b4']
+    ['se1', 'se2', 'se3', 'se4', 'se5', 'se6', 'se7', 'se8', 'se9', 'se10'],
+    ['se11', 'se12', 'se13', 'se14', 'se15', 'se16', 'se17', 'se18', 'se19', 'b4']
   ];
   const SPACE_COLORS = [
     ['#8fd0ff', '#2b4fd0'], ['#ffd7a0', '#d06a2b'], ['#a8ffd0', '#1f9a74'],
@@ -292,13 +293,10 @@
       list.push(st); byId[st.id] = st;
     }
     for (const ch of (SD.chapters || [])) {
-      if (ch.id === 's_golden') continue;
       const n = (SD.chapters || []).indexOf(ch) + 1;
       const st = { id: 'se' + n, type: 'seasons', ch: ch, title: ch.cn, icon: SEASON_THUMB[ch.id] || 'GOLDEN_EGG_1' };
       list.push(st); byId[st.id] = st;
     }
-    const goldCh = (SD.chapters || []).find(c => c.id === 's_golden');
-    if (goldCh) { const st = { id: 'se9', type: 'seasons', ch: goldCh, title: goldCh.cn, icon: 'GOLDEN_EGG_1' }; list.push(st); byId[st.id] = st; }
     const spTitles = { theme1: 'PIG BANG', theme2: 'COLD CUTS', theme3: 'DANGER ZONE', theme4: 'FRY ME TO THE MOON', theme5: 'RED PLANET', theme6: 'PIG DIPPER' };
     for (let i = 1; i <= 6; i++) {
       const sid = 'theme' + i;
@@ -1213,23 +1211,30 @@
   /* =====================================================================================
      REV4 — original English Seasons art, slideshow/codex, story chain, wheel paging, tutorial */
   const SEASON_THUMB = {
-    s_trick: 'LS_PACK_THUMB_H', s_xmas: 'LS_PACK_THUMB_X', s_valentine: 'LS_PACK_THUMB_V', s_stpatrick: 'LS_PACK_THUMB_P',
-    s_easter: 'LS_PACK_THUMB_E', s_summer: 'LS_PACK_THUMB_S', s_mooncake: 'LS_PACK_THUMB_M', s_hamoween: 'LS_PACK_THUMB_H2',
-    s_golden: 'GOLDEN_EGG_1'
+    s_trick: 'MENU_PUMPKIN', s_xmas: 'MENU_STAR_X2_COOKIE', s_valentine: 'MENU_HEART_3STAR', s_stpatrick: 'MENU_STAR_GOLDPOT',
+    s_easter: 'MENU_STAR_EASTEREGG', s_summer: 'MENU_STAR_BASKET', s_mooncake: 'MENU_STAR_MOONCAKE', s_hamoween: 'MENU_STAR_BAT',
+    s_xmas2012: 'LS_GIFT_CLOSED', s_dragon: 'MENU_STAR_YD_PAPER', s_cherry: 'MENU_STAR_CF_FLOWER', s_piglantis: 'MENU_STAR_MOVIE',
+    s_school: 'MENU_STAR_SCH_NOTE', s_haunted: 'MENU_STAR_H2PUMPKIN', s_winter: 'LS_GIFT_OPEN', s_magic: 'MENU_STAR_SPR13_PIN',
+    s_arctic: 'SNOW_BALL_4X4_1', s_south: 'GOLDSTAR_SOUTHERN_FULL', s_pigdays: 'CELEBRATION_STAR', s_golden: 'GOLDEN_EGG_1'
   };
   const SEASON_LOGO_BY_THEME = {
     theme16: 'MENU_LOGO_H', theme17: 'MENU_LOGO_X', theme18: 'MENU_LOGO_V', theme19: 'MENU_LOGO_P', theme20: 'MENU_LOGO_E',
-    theme21: 'MENU_LOGO_S', theme22: 'MENU_LOGO_S', theme23: 'MENU_LOGO_M', theme24: 'MENU_LOGO_H2', theme25: 'MENU_LOGO_X2'
+    theme21: 'MENU_LOGO_S', theme22: 'MENU_LOGO_S', theme23: 'MENU_LOGO_M', theme24: 'MENU_LOGO_H2', theme25: 'MENU_LOGO_X2',
+    theme26: 'MENU_LOGO_YD', theme27: 'MENU_LOGO_CF', theme28: 'MENU_LOGO_MOV', theme29: 'MENU_LOGO_SCH', theme30: 'MENU_LOGO_H3',
+    theme31: 'MENU_LOGO_X3', theme32: 'MENU_LOGO_X2', theme33: 'MENU_LOGO_S3', theme34: 'MENU_LOGO_X4', theme35: 'MENU_LOGO_SOUTHERN', theme1: 'MENU_LOGO_H'
   };
   const SEASON_LOGO_BY_CH = {
     s_trick: 'MENU_LOGO_H', s_xmas: 'MENU_LOGO_X', s_valentine: 'MENU_LOGO_V', s_stpatrick: 'MENU_LOGO_P', s_easter: 'MENU_LOGO_E',
-    s_summer: 'MENU_LOGO_S', s_mooncake: 'MENU_LOGO_M', s_hamoween: 'MENU_LOGO_H2', s_golden: 'MENU_LOGO_X'
+    s_summer: 'MENU_LOGO_S', s_mooncake: 'MENU_LOGO_M', s_hamoween: 'MENU_LOGO_H2', s_xmas2012: 'MENU_LOGO_X2', s_dragon: 'MENU_LOGO_YD',
+    s_cherry: 'MENU_LOGO_CF', s_piglantis: 'MENU_LOGO_MOV', s_school: 'MENU_LOGO_SCH', s_haunted: 'MENU_LOGO_H3', s_winter: 'MENU_LOGO_X3',
+    s_magic: 'MENU_LOGO_S3', s_arctic: 'MENU_LOGO_X4', s_south: 'MENU_LOGO_SOUTHERN', s_pigdays: 'MENU_LOGO_H3'
   };
   const SEASON_CARD_COLOR = {
     s_trick: '#3b1e6e', s_xmas: '#2b7fc4', s_valentine: '#d4507e', s_stpatrick: '#2f8f4a', s_easter: '#e08a2c',
-    s_summer: '#2a9bb8', s_mooncake: '#8a2a54', s_hamoween: '#5a2f8a', s_golden: '#b9861e'
+    s_summer: '#2a9bb8', s_mooncake: '#8a2a54', s_hamoween: '#5a2f8a', s_golden: '#b9861e', s_pigdays: '#b3401a'
   };
-  const STORY_ORDER = ['c1', 'c2', 'c3', 'b1', 's1', 's2', 's3', 's4', 's5', 's6', 'b2', 'c4', 'c5', 'c6', 'c7', 'c8', 'b3', 'se1', 'se2', 'se3', 'se4', 'se5', 'se6', 'se7', 'se8', 'se9', 'b4'];
+  const STORY_ORDER = ['c1', 'c2', 'c3', 'b1', 's1', 's2', 's3', 's4', 's5', 's6', 'b2', 'c4', 'c5', 'c6', 'c7', 'c8', 'b3',
+    'se1', 'se2', 'se3', 'se4', 'se5', 'se6', 'se7', 'se8', 'se9', 'se10', 'se11', 'se12', 'se13', 'se14', 'se15', 'se16', 'se17', 'se18', 'se19', 'b4'];
   const SPACE_STAGE_BY_CH = { theme1: 's1', theme2: 's2', theme3: 's3', theme4: 's4', theme5: 's5', theme6: 's6' };
 
   /* ---------------- bird first-show tutorial tracking (persisted) */
@@ -1852,6 +1857,1268 @@
   App.prototype._drawStory = function (ctx) {
     _origDrawStory.call(this, ctx);
     this._classicPill(ctx, W - 248, 46, 104, 42, '图鉴', () => { Sound.sfx('menu_select', 0.3); this._openCodex('birds'); }, { bg: 'rgba(36,96,124,0.92)', bgHover: '#3f8bb0', fg: '#eaf7ff', border: 'rgba(180,230,255,0.7)', fontSize: 19 });
+  };
+
+  /* =====================================================================================
+     REV5 — official Angry Birds Seasons 4.1.0 (PC) menus + unified Space-style HUD/pause/result + lab/dave */
+  App.prototype._welcomeMusic = function (phase) {
+    if (phase === 'classic') Sound.playMusic('title_theme');
+    else if (phase === 'seasons') Sound.playMusic('ab_seasons_4.1_title_game');
+    else Sound.playMusic('AB_space_theme');
+  };
+  App.prototype._seasonMenuTheme = function (themeName) {
+    const th = (SD.themes || {})[themeName] || {};
+    const mt = th.menuTheme || (themeName + 'menu');
+    return (SD.themes || {})[mt] ? mt : (themeName || 'theme16');
+  };
+  App.prototype._openSeasonsEpisodes = function () {
+    this.storyFlow = false;
+    this._setDataset('seasons');
+    this.screen = 's_episodes'; this.game = null; this.menuPanel = null; this.quitConfirm = false;
+    if (this.seasonsEpPage === undefined) this.seasonsEpPage = 0;
+    this._fadeIn();
+    Sound.playMusic('title_theme_halloween');
+  };
+  App.prototype._flipSeasonsEpisodes = function (dir) {
+    const chs = SD.chapters || [];
+    const pages = Math.max(1, Math.ceil(chs.length / 10));
+    const np = clamp((this.seasonsEpPage || 0) + dir, 0, pages - 1);
+    if (np !== this.seasonsEpPage) { this.seasonsEpPage = np; Sound.sfx('menu_select', 0.25); }
+  };
+
+  /* ---------------- Seasons 4.1.0 welcome: original official themed menu scene + logo + clean PLAY */
+  App.prototype._drawWelcomeSeasons = function (ctx) {
+    const t = this.time;
+    this._drawClassicBackdropMenu(ctx, 'theme17menu', t, 1, 0.9);
+    let g = ctx.createLinearGradient(0, 0, 0, 200);
+    g.addColorStop(0, 'rgba(10,20,40,0.52)'); g.addColorStop(1, 'rgba(10,20,40,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 200);
+    g = ctx.createLinearGradient(0, H - 140, 0, H);
+    g.addColorStop(0, 'rgba(10,20,40,0)'); g.addColorStop(1, 'rgba(10,20,40,0.62)');
+    ctx.fillStyle = g; ctx.fillRect(0, H - 140, W, 140);
+    if (!this._snowFlakes) {
+      this._snowFlakes = [];
+      for (let i = 0; i < 70; i++) this._snowFlakes.push({ x: (i * 197.3) % W, y: (i * 131.7) % H, r: 1.5 + (i % 5) * 0.7, sp: 22 + (i % 7) * 9, ph: i * 0.7 });
+    }
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    for (const f of this._snowFlakes) {
+      const y = (f.y + t * f.sp) % (H + 20) - 10;
+      const x = f.x + Math.sin(t * 1.1 + f.ph) * 22;
+      ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * 2 + f.ph);
+      ctx.beginPath(); ctx.arc(x, y, f.r, 0, 6.2832); ctx.fill();
+    }
+    ctx.restore();
+    const logo = Bank.getSprite('MENU_LOGO_X');
+    if (logo) {
+      const lw = 640, lh = lw * logo.h / logo.w;
+      ctx.drawImage(logo.canvas, W / 2 - lw / 2, 22 + Math.sin(t * 1.1) * 4, lw, lh);
+    }
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '900 21px "Arial Black", "Microsoft YaHei", sans-serif';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(15,30,60,0.85)';
+    ctx.strokeText('SEASONS 4.1.0 · 官方原版', W / 2, 202);
+    ctx.fillStyle = '#ffe85a'; ctx.fillText('SEASONS 4.1.0 · 官方原版', W / 2, 202);
+    ctx.restore();
+    this._drawCleanPlay(ctx, W / 2, H * 0.665, 280, 104, () => { Sound.sfx('menu_select', 0.35); this._openSeasonsEpisodes(); }, '#ffd84a', '#e8841a');
+    ctx.save();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.font = 'bold 15px "Microsoft YaHei", Arial, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.86)';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,30,60,0.6)';
+    const foot = 'Angry Birds Seasons 4.1.0 (Original)  ★ ' + this.totalSeasonsStars();
+    ctx.strokeText(foot, 22, H - 10); ctx.fillText(foot, 22, H - 10);
+    ctx.restore();
+  };
+
+  /* ---------------- Seasons 4.1.0 episode select: official EPISODE_BTN cards, 10 per page */
+  App.prototype._drawSeasonsEpisodes = function (ctx) {
+    const t = this.time;
+    const chs = SD.chapters || [];
+    const pages = Math.max(1, Math.ceil(chs.length / 10));
+    const page = clamp(this.seasonsEpPage || 0, 0, pages - 1); this.seasonsEpPage = page;
+    const bgTheme = page === 0 ? 'theme16' : 'theme17';
+    this._drawClassicBackdropMenu(ctx, bgTheme, t, 0.9, 0.9);
+    ctx.fillStyle = 'rgba(12,18,38,0.42)'; ctx.fillRect(0, 0, W, H);
+    this._drawVignette(ctx, 0.55, 0.62);
+    const logo = Bank.getSprite(page === 0 ? 'MENU_LOGO_H' : 'MENU_LOGO_X');
+    if (logo) { const h = 58, w = Math.min(320, h * logo.w / logo.h); ctx.drawImage(logo.canvas, 26, 12, w, h); }
+    ctx.save();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = '900 24px "Arial Black", "Microsoft YaHei", sans-serif';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(12,20,45,0.9)';
+    const hd = '选择季节 · SELECT SEASON  (' + (page + 1) + '/' + pages + ')';
+    ctx.strokeText(hd, 314, 44); ctx.fillStyle = '#fff6d8'; ctx.fillText(hd, 314, 44);
+    ctx.textAlign = 'right'; ctx.font = 'bold 20px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#ffe27a';
+    ctx.fillText('★ ' + this.totalSeasonsStars(), W - 28, 44);
+    ctx.restore();
+    const cw = 142, chh = 268, gx = 16, gy = 14, cols = 5;
+    const x0 = (W - (cols * cw + (cols - 1) * gx)) / 2, y0 = 88;
+    for (let i = 0; i < 10; i++) {
+      const idx = page * 10 + i;
+      const ch = chs[idx];
+      if (!ch) break;
+      const col = i % cols, row = (i / cols) | 0;
+      const x = x0 + col * (cw + gx), y = y0 + row * (chh + gy) + Math.sin(t * 1.3 + i * 0.6) * 2.5;
+      const hov = this._mx >= x && this._mx <= x + cw && this._my >= y && this._my <= y + chh;
+      let rec = 0;
+      const total = (ch.levels || []).length * 3;
+      for (const lk of (ch.levels || [])) { const r = this.seasonsSave && this.seasonsSave[lk]; if (r) rec += r.stars || 0; }
+      ctx.save();
+      ctx.translate(x + cw / 2, y + chh / 2);
+      const k = hov ? 1.045 : 1; ctx.scale(k, k); ctx.translate(-cw / 2, -chh / 2);
+      rrectFill(ctx, 5, 7, cw, chh, 16, 'rgba(0,0,0,0.4)', null, 0);
+      const spr = (ch.episodeSprite && ch.id !== 's_pigdays') ? Bank.getSprite(ch.episodeSprite) : null;
+      if (spr) {
+        const h = chh, w = h * spr.w / spr.h;
+        ctx.drawImage(spr.canvas, (cw - w) / 2, 0, w, h);
+        if (hov) { rrect(ctx, 2, 2, cw - 4, chh - 4, 14); ctx.strokeStyle = '#ffe85a'; ctx.lineWidth = 4; ctx.stroke(); }
+      } else {
+        rrectFill(ctx, 0, 0, cw, chh, 14, '#3a1a0e', '#2e1606', 5);
+        const gg = ctx.createLinearGradient(0, 6, 0, chh - 6); gg.addColorStop(0, '#c94a3a'); gg.addColorStop(1, '#6e1f1a');
+        rrectFill(ctx, 6, 6, cw - 12, chh - 12, 10, gg, hov ? '#ffe85a' : 'rgba(255,230,170,0.4)', hov ? 4 : 2.5);
+        const star = Bank.getSprite('CELEBRATION_STAR_ACTIVE');
+        if (star) drawCenter(ctx, star, cw / 2, 92, 2.6);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '900 22px "Arial Black", "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#fff6d8';
+        ctx.fillText('PIG DAYS', cw / 2, 154);
+        ctx.font = 'bold 16px "Microsoft YaHei", sans-serif'; ctx.fillText('猪猪日', cw / 2, 180);
+      }
+      // progress strip at the bottom of the card
+      const bandY = chh - 56;
+      rrectFill(ctx, 10, bandY, cw - 20, 48, 10, 'rgba(12,10,20,0.74)', 'rgba(255,230,170,0.35)', 2);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 15px "Microsoft YaHei", "Arial Black", sans-serif'; ctx.fillStyle = '#fff6d8';
+      ctx.fillText(ch.cn, cw / 2, bandY + 16);
+      const bw2 = cw - 52;
+      rrectFill(ctx, 24, bandY + 27, bw2, 6, 3, 'rgba(255,255,255,0.22)', null, 0);
+      if (rec > 0 && total > 0) rrectFill(ctx, 24, bandY + 27, Math.max(4, bw2 * Math.min(1, rec / total)), 6, 3, '#ffd23a', null, 0);
+      ctx.font = 'bold 12px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#ffe27a';
+      ctx.textAlign = 'right'; ctx.fillText('★' + rec + '/' + total, cw - 14, bandY + 39);
+      ctx.restore();
+      this.buttons.push({ x: x, y: y, w: cw, h: chh, cb: () => { Sound.sfx('menu_select', 0.35); this._openSeasonsLevels(ch.id, 0); } });
+    }
+    if (pages > 1) {
+      const ny = H - 38;
+      this._classicRoundButton(ctx, 'BUTTON_ARROW_LEFT', W / 2 - 46, ny, 46, page > 0 ? () => { Sound.sfx('menu_select', 0.3); this.seasonsEpPage = page - 1; } : null, { alpha: page > 0 ? 1 : 0.28, glyph: '◀' });
+      this._classicRoundButton(ctx, 'BUTTON_ARROW_LEFT', W / 2 + 46, ny, 46, page + 1 < pages ? () => { Sound.sfx('menu_select', 0.3); this.seasonsEpPage = page + 1; } : null, { alpha: page + 1 < pages ? 1 : 0.28, glyph: '▶', flipX: true });
+      ctx.save();
+      for (let i = 0; i < pages; i++) {
+        ctx.beginPath(); ctx.arc(W / 2 + (i - (pages - 1) / 2) * 22, ny, 7, 0, 6.2832);
+        ctx.fillStyle = i === page ? '#ffe14a' : 'rgba(255,255,255,0.42)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(40,20,5,0.85)'; ctx.lineWidth = 2.5; ctx.stroke();
+      }
+      ctx.restore();
+    }
+    this._classicRoundButton(ctx, 'LS_BACK_BUTTON', 54, H - 48, 64, () => { Sound.sfx('menu_back', 0.3); this.showMenu(); });
+    this._codexStoryPills(ctx);
+  };
+
+  /* ---------------- Seasons 4.1.0 level select: official theme menu backdrop + logo + theme tiles */
+  App.prototype._drawSeasonsLevels = function (ctx) {
+    const t = this.time;
+    const chs = SD.chapters || [];
+    const ch = chs.find(c => c.id === this.seasonsChapter) || chs[0];
+    const pageIdx = clamp(this.seasonsPage || 0, 0, ch.pages.length - 1);
+    this.seasonsPage = pageIdx;
+    const pg = ch.pages[pageIdx];
+    const themeName = pg.theme || ch.themeKey || 'theme16';
+    this._drawClassicBackdropMenu(ctx, themeName, t, 0.7, 0.9);
+    ctx.fillStyle = 'rgba(10,14,26,0.16)'; ctx.fillRect(0, 0, W, H);
+    this._drawVignette(ctx, 0.46, 0.58);
+    const logoName = SEASON_LOGO_BY_CH[ch.id] || SEASON_LOGO_BY_THEME[themeName];
+    const logo = logoName ? Bank.getSprite(logoName) : null;
+    let tx = 28;
+    if (logo) {
+      const lh = 54, lw = Math.min(280, lh * logo.w / logo.h);
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 8;
+      ctx.drawImage(logo.canvas, 22, 8, lw, lh);
+      ctx.restore();
+      tx = 22 + lw + 14;
+    }
+    ctx.save();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = '900 22px "Arial Black", "Microsoft YaHei", sans-serif';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(12,18,38,0.9)';
+    const head = ch.en + ' · ' + ch.cn + '  (' + (pageIdx + 1) + '/' + ch.pages.length + ')';
+    ctx.strokeText(head, tx, 36);
+    ctx.fillStyle = '#fff6d8'; ctx.fillText(head, tx, 36);
+    ctx.restore();
+    const levels = pg.levels;
+    const cols = pg.cols || Math.min(7, levels.length), rows = pg.rows || Math.ceil(levels.length / cols);
+    const region = { x: 196, y: 150, w: W - 392, h: 456 };
+    this._drawLevelTiles(ctx, levels, cols, rows, region, this.seasonsSave, (key) => this.startClassicLevel(key), 8);
+    const hasPrev = pageIdx > 0, hasNext = pageIdx + 1 < ch.pages.length;
+    this._drawWorldNav(ctx, pageIdx, ch.pages.length,
+      hasPrev ? () => { Sound.sfx('menu_select', 0.3); this._openSeasonsLevels(ch.id, pageIdx - 1); } : null,
+      hasNext ? () => { Sound.sfx('menu_select', 0.3); this._openSeasonsLevels(ch.id, pageIdx + 1); } : null);
+    this._classicRoundButton(ctx, 'LS_BACK_BUTTON', 54, H - 48, 64, () => { Sound.sfx('menu_back', 0.3); this._openSeasonsEpisodes(); });
+    this._codexStoryPills(ctx);
+  };
+
+  /* ---------------- welcome overlay with story / codex / lab / Dave entries */
+  App.prototype._drawWelcomeOverlay = function (ctx) {
+    const w = this.welcome;
+    if (!w) return;
+    const n = w.slides.length;
+    const hovPill = (cx, cy, ww, hh) => (this._mx >= cx - ww / 2 && this._mx <= cx + ww / 2 && this._my >= cy - hh / 2 && this._my <= cy + hh / 2);
+    const dotY = H - 28;
+    for (let i = 0; i < n; i++) {
+      const cx = W / 2 + (i - (n - 1) / 2) * 34;
+      const active = i === w.idx;
+      const hov = Math.hypot(this._mx - cx, this._my - dotY) < 18;
+      ctx.save();
+      rrectFill(ctx, cx - (active ? 16 : 8) - 1, dotY - 9, (active ? 32 : 16) + 2, 18, 9, 'rgba(20,12,5,0.65)', 'rgba(255,235,190,0.6)', 2);
+      rrectFill(ctx, cx - (active ? 16 : 8), dotY - 8, active ? 32 : 16, 16, 8, hov ? '#ffffff' : (active ? '#ffe14a' : 'rgba(255,255,255,0.55)'), null, 0);
+      ctx.restore();
+      this.buttons.push({ x: cx - 20, y: dotY - 18, w: 40, h: 36, cb: () => this._switchWelcome(i, true) });
+    }
+    const ay = H / 2;
+    const arrow = (cx, hov, dir) => {
+      ctx.save();
+      ctx.fillStyle = hov ? 'rgba(20,12,5,0.72)' : 'rgba(20,12,5,0.35)';
+      ctx.beginPath(); ctx.arc(cx, ay, 32, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,235,190,0.65)'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.strokeStyle = '#ffe9b8'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - dir * 6, ay - 12); ctx.lineTo(cx + dir * 6, ay); ctx.lineTo(cx - dir * 6, ay + 12);
+      ctx.stroke();
+      ctx.restore();
+      this.buttons.push({ x: cx - 42, y: ay - 42, w: 84, h: 84, cb: () => this._switchWelcome(w.idx + dir, true) });
+    };
+    arrow(52, hovPill(52, ay, 84, 84), -1);
+    arrow(W - 52, hovPill(W - 52, ay, 84, 84), 1);
+    // top-left row 1: story + codex
+    this._classicPill(ctx, 102, 32, 152, 40, '▶ 联动篇章', () => { if (this._openStory) this._openStory(this._lastStoryPage || 0); }, { bg: 'rgba(122,61,26,0.92)', bgHover: '#9c5326', fg: '#ffe9b8', border: 'rgba(255,225,160,0.7)', fontSize: 18 });
+    this._classicPill(ctx, 234, 32, 100, 40, '图鉴', () => { Sound.sfx('menu_select', 0.3); this._openCodex('birds'); }, { bg: 'rgba(36,96,124,0.92)', bgHover: '#3f8bb0', fg: '#eaf7ff', border: 'rgba(180,230,255,0.7)', fontSize: 19 });
+    // row 2: hatch lab + Crazy Dave tutorial
+    this._classicPill(ctx, 106, 80, 160, 38, '孵化实验室', () => { Sound.sfx('menu_select', 0.3); if (this._openLab) this._openLab(); }, { bg: 'rgba(96,44,110,0.92)', bgHover: '#7a3a8c', fg: '#ffe9ff', border: 'rgba(235,190,255,0.7)', fontSize: 18 });
+    this._classicPill(ctx, 228, 80, 86, 38, '戴夫', () => { Sound.sfx('menu_select', 0.3); if (this._openDave) this._openDave(); }, { bg: 'rgba(44,110,60,0.92)', bgHover: '#3f8b52', fg: '#eaffe9', border: 'rgba(190,255,200,0.7)', fontSize: 18 });
+    // auto rotation toggle
+    const txt = w.auto ? '轮播：开' : '轮播：关';
+    this._classicPill(ctx, W - 86, 32, 132, 38, txt, () => { w.auto = !w.auto; w.t = 0; Sound.sfx('menu_select', 0.25); }, { bg: 'rgba(20,16,10,0.62)', bgHover: 'rgba(70,50,25,0.9)', fg: '#ffe9b8', border: 'rgba(255,225,160,0.5)', fontSize: 16 });
+  };
+
+  /* =====================================================================================
+     REV5 part 2 — hatching lab / hybrid birds with weapons / Crazy Dave tutorial intro */
+  const LAB_META = {
+    RedBird: { color: '#ff4433', rgb: [255, 80, 60], radius: 0.85, density: 5, specialty: 'SOUND' },
+    SmallBlueBird: { color: '#4aa7ff', rgb: [90, 165, 255], radius: 0.6, density: 4, specialty: 'CLUSTER_BOMB' },
+    YellowBird: { color: '#ffd93a', rgb: [255, 225, 90], radius: 0.8, density: 5, specialty: 'BOOST' },
+    BlackBird: { color: '#3a3a44', rgb: [255, 150, 60], radius: 1.0, density: 7, specialty: 'BOMB' },
+    BasicBird2: { color: '#f2ead6', rgb: [255, 190, 110], radius: 1.25, density: 6, specialty: 'GRENADE' },
+    BoomerangBird: { color: '#44c28a', rgb: [120, 225, 160], radius: 1.5, density: 6, specialty: 'BOOMERANG' },
+    RedBigBird: { color: '#c62a22', rgb: [120, 225, 80], radius: 1.8, density: 9, specialty: 'SOUND' },
+    GlobeBird: { color: '#ff9b32', rgb: [255, 170, 50], radius: 0.85, density: 5, specialty: 'PUFFER' },
+    PinkBird: { color: '#f58bb8', rgb: [255, 140, 200], radius: 0.85, density: 5, specialty: 'BUBBLES' },
+    LaserBird: { color: '#9be83a', rgb: [180, 255, 90], radius: 0.8, density: 5, specialty: 'LASER' },
+    IceBird: { color: '#7fdfff', rgb: [150, 230, 255], radius: 0.8, density: 5, specialty: 'SOUND' },
+    BirdAntennaEgg: { color: '#cfd6e6', rgb: [220, 225, 255], radius: 0.9, density: 6, specialty: 'BOMB' }
+  };
+  const LAB_WEAPONS = [
+    { id: 'none', cn: '无武器', special: null, color: '#9aa0ab', desc: '纯血统杂交：继承父母的必杀技，原汁原味。' },
+    { id: 'hammer', cn: '木槌', special: 'BOOST', color: '#b0763e', desc: '重锤冲刺：体型更大更重，点击猛冲砸碎木头。', densMul: 1.35, radMul: 1.12 },
+    { id: 'bomb', cn: '炸弹', special: 'BOMB', color: '#3d3d46', desc: '绑上炸弹：点击立刻引爆，撞击后 1.5 秒自爆。' },
+    { id: 'laser', cn: '激光枪', special: 'LASER', color: '#ff5a4a', desc: '激光枪：点击沿飞行方向射出穿透激光束。' },
+    { id: 'boomerang', cn: '回旋镖', special: 'BOOMERANG', color: '#3fa86a', desc: '回旋镖：点击后掉头回旋，攻击身后的目标。' },
+    { id: 'shield', cn: '能量盾', special: 'SOUND', color: '#4aa7ff', desc: '能量盾：更沉更稳，点击释放声波冲击环。', densMul: 1.2 }
+  ];
+  const SPEC_CN = {
+    SOUND: '声波冲击', BOOST: '极速冲刺', BOMB: '爆炸', GRENADE: '投蛋', BOOMERANG: '回旋',
+    CLUSTER_BOMB: '一分为三', BUBBLES: '泡泡', PUFFER: '充气爆破', LASER: '激光'
+  };
+  const WSPEC_CN = {
+    SOUND: '点击发出声波冲击环', BOOST: '点击向前猛冲', BOMB: '点击引爆 / 撞击后自爆', GRENADE: '点击向下投蛋',
+    BOOMERANG: '点击回旋折返', CLUSTER_BOMB: '点击分裂成三只', BUBBLES: '点击释放泡泡', PUFFER: '点击充气再爆破',
+    LASER: '点击发射穿透激光'
+  };
+
+  /* wrap startClassicLevel so normal levels clear the hybrid-trial override */
+  const _origStartClassicLevel = App.prototype.startClassicLevel;
+  App.prototype.startClassicLevel = function (key, opts) {
+    if (!(opts && opts.hybrid)) this._hybridTrial = null;
+    return _origStartClassicLevel.call(this, key, opts);
+  };
+
+  /* codex mirror pig: space build has no standalone PIG_MIRROR_DEFAULT sprite -> composite it from the normal pig + glass capsule */
+  const _origCodexArt = App.prototype._codexArt;
+  App.prototype._codexArt = function (ctx, kind, name, cx, cy, maxW, maxH, ang) {
+    if (kind === 'space' && name === 'PIG_MIRROR_DEFAULT') {
+      const prev = Bank.mode;
+      if (prev !== 'space') Bank.setMode('space');
+      const r = Bank.getSprite('PIG_NORMAL_DEFAULT');
+      const k = Math.min(maxW / (r ? Math.max(r.w, r.h) : 64), maxH / (r ? Math.max(r.w, r.h) : 64)) * 1.05;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = 'rgba(120,210,255,0.26)'; ctx.strokeStyle = 'rgba(190,240,255,0.92)'; ctx.lineWidth = 4;
+      rrect(ctx, -maxW * 0.34, -maxH * 0.47, maxW * 0.68, maxH * 0.94, maxW * 0.17); ctx.fill(); ctx.stroke();
+      if (r) {
+        ctx.save();
+        rrect(ctx, -maxW * 0.30, -maxH * 0.43, maxW * 0.60, maxH * 0.86, maxW * 0.14); ctx.clip();
+        ctx.drawImage(r.canvas, -r.w * k / 2, -r.h * k / 2, r.w * k, r.h * k);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 0.35; ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.ellipse(-maxW * 0.17, -maxH * 0.24, maxW * 0.06, maxH * 0.11, -0.5, 0, 6.2832); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.restore();
+      if (Bank.mode !== prev) Bank.setMode(prev);
+      return;
+    }
+    return _origCodexArt.call(this, ctx, kind, name, cx, cy, maxW, maxH, ang);
+  };
+  const _origCodexBack = App.prototype._codexBack;
+  App.prototype._codexBack = function () {
+    if (!this.codexTutorial && this.codexFrom === 'lab') { this._openLab(); return; }
+    return _origCodexBack.call(this);
+  };
+
+  /* ---------------- lab helpers */
+  App.prototype._birdArtCanvas = function (item) {
+    const prev = Bank.mode;
+    const want = item.kind === 'space' ? 'space' : (item.kind === 'seasons' ? 'seasons' : 'classic');
+    if (prev !== want) Bank.setMode(want);
+    const r = Bank.getSprite(item.sprite);
+    let out = null;
+    if (r) {
+      const c = document.createElement('canvas');
+      c.width = r.canvas.width; c.height = r.canvas.height;
+      c.getContext('2d').drawImage(r.canvas, 0, 0);
+      out = c;
+    }
+    if (Bank.mode !== prev) Bank.setMode(prev);
+    return out;
+  };
+  App.prototype._drawLabWeapon = function (ctx, id, x, y, s) {
+    if (!id || id === 'none') return;
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(s, s);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (id === 'hammer') {
+      ctx.rotate(-0.55);
+      ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = '#3c2410'; ctx.lineWidth = 3;
+      rrect(ctx, -5, -6, 10, 56, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#b8c0cc'; ctx.strokeStyle = '#3d4654'; ctx.lineWidth = 3;
+      rrect(ctx, -26, -30, 52, 26, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.4)'; rrect(ctx, -20, -26, 18, 7, 3); ctx.fill();
+    } else if (id === 'bomb') {
+      ctx.fillStyle = '#2c2e36'; ctx.strokeStyle = '#11131a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 8, 24, 0, 6.2832); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.ellipse(-8, 0, 6, 9, -0.5, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(6, -14); ctx.quadraticCurveTo(18, -28, 12, -38); ctx.stroke();
+      ctx.fillStyle = '#ffcf3a'; ctx.beginPath(); ctx.arc(12, -40, 6 + Math.sin(this.time * 20) * 1.2, 0, 6.2832); ctx.fill();
+    } else if (id === 'laser') {
+      ctx.fillStyle = '#3a4760'; ctx.strokeStyle = '#171f30'; ctx.lineWidth = 3;
+      rrect(ctx, -30, -10, 52, 22, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#56688a'; rrect(ctx, -22, 8, 16, 20, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ff4a3a'; rrect(ctx, 20, -5, 16, 12, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,120,90,0.7)'; ctx.beginPath(); ctx.arc(36, 1, 8, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = '#9be83a'; rrect(ctx, -6, -16, 18, 6, 3); ctx.fill();
+    } else if (id === 'boomerang') {
+      ctx.strokeStyle = '#3c2410'; ctx.lineWidth = 15; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-24, -18); ctx.quadraticCurveTo(-26, 20, 22, 18); ctx.stroke();
+      ctx.strokeStyle = '#c98a3e'; ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.moveTo(-24, -18); ctx.quadraticCurveTo(-26, 20, 22, 18); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-25, -12); ctx.quadraticCurveTo(-24, 14, 8, 17); ctx.stroke();
+    } else if (id === 'shield') {
+      ctx.fillStyle = 'rgba(80,190,255,0.75)'; ctx.strokeStyle = '#1c5f8f'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(26, -18); ctx.lineTo(22, 12); ctx.lineTo(0, 32); ctx.lineTo(-22, 12); ctx.lineTo(-26, -18); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(16, -14); ctx.lineTo(13, 8); ctx.lineTo(0, 21); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  };
+  App.prototype._hybridName = function (a, b, weaponId) {
+    const A = ['烈焰', '旋风', '雷霆', '冰霜', '暗影', '泡泡', '闪电', '蛋壳', '铁羽', '星尘', '薄荷', '熔岩', '极光', '蒸汽', '水晶', '南瓜'];
+    const B = ['飞弹', '疾风', '喷射', '弹跳', '咆哮', '冲撞', '闪光', '弹簧'];
+    const WSUF = { laser: '射线', bomb: '爆裂', hammer: '重击', boomerang: '回旋', shield: '护盾' };
+    const h = (String(a.key) + '|' + String(b.key)).split('').reduce((s, c) => s + c.charCodeAt(0), 0);
+    return A[h % A.length] + (WSUF[weaponId] || B[(h * 7 + 3) % B.length]) + '鸟';
+  };
+  App.prototype._hybridDerive = function (a, b, weaponId) {
+    const ma = LAB_META[a.key] || { color: '#ff8844', rgb: [255, 150, 90], radius: 0.9, density: 5, specialty: 'SOUND' };
+    const mb = LAB_META[b.key] || ma;
+    const w = LAB_WEAPONS.find(x => x.id === weaponId) || LAB_WEAPONS[0];
+    const spec = w.special || (ma.specialty !== 'SOUND' ? ma.specialty : (mb.specialty !== 'SOUND' ? mb.specialty : ma.specialty));
+    const radius = Math.max(0.55, Math.min(2.0, ((ma.radius + mb.radius) / 2) * (w.radMul || 1)));
+    const density = Math.max(3, ((ma.density + mb.density) / 2) * (w.densMul || 1));
+    const trailRgb = [Math.round((ma.rgb[0] + mb.rgb[0]) / 2), Math.round((ma.rgb[1] + mb.rgb[1]) / 2), Math.round((ma.rgb[2] + mb.rgb[2]) / 2)];
+    return {
+      pa: a.key, pb: b.key, weapon: w.id, name: this._hybridName(a, b, w.id), specialty: spec,
+      radius: Math.round(radius * 100) / 100, density: Math.round(density * 10) / 10, trailRgb: trailRgb
+    };
+  };
+  App.prototype._buildHybridCanvas = function (hyb) {
+    const ia = CODEX_BIRDS.find(b => b.key === hyb.pa) || CODEX_BIRDS[0];
+    const ib = CODEX_BIRDS.find(b => b.key === hyb.pb) || CODEX_BIRDS[1] || CODEX_BIRDS[0];
+    const ma = LAB_META[ia.key] || {}, mb = LAB_META[ib.key] || {};
+    const ca = this._birdArtCanvas(ia), cb = this._birdArtCanvas(ib);
+    const c = document.createElement('canvas'); c.width = 200; c.height = 200;
+    const g = c.getContext('2d');
+    const tmp = document.createElement('canvas'); tmp.width = 200; tmp.height = 200;
+    const tg = tmp.getContext('2d');
+    if (ca) {
+      const s = Math.min(184 / ca.width, 184 / ca.height);
+      const w = ca.width * s, h = ca.height * s;
+      tg.drawImage(ca, 100 - w / 2, 102 - h / 2, w, h);
+      tg.globalCompositeOperation = 'source-atop';
+      tg.fillStyle = mb.color || '#ff8844'; tg.globalAlpha = 0.28; tg.fillRect(0, 0, 200, 200);
+      tg.globalAlpha = 0.22; tg.fillRect(0, 124, 200, 26);
+      tg.globalAlpha = 1; tg.globalCompositeOperation = 'source-over';
+    } else {
+      tg.fillStyle = ma.color || '#ff4433'; tg.beginPath(); tg.arc(100, 102, 68, 0, 6.2832); tg.fill();
+    }
+    if (cb) {
+      // split parent B's head/crest band and recombine it on top of parent A
+      tg.save();
+      tg.beginPath(); tg.ellipse(100, 62, 64, 46, 0, 0, 6.2832); tg.clip();
+      const cropH = cb.height * 0.46, cropW = cb.width;
+      const sc2 = Math.min(148 / cropW, 98 / cropH);
+      const dw = cropW * sc2, dh = cropH * sc2;
+      tg.drawImage(cb, 0, 0, cropW, cropH, 100 - dw / 2, 22, dw, dh);
+      tg.restore();
+      tg.strokeStyle = 'rgba(30,20,15,0.35)'; tg.lineWidth = 4;
+      tg.beginPath(); tg.ellipse(100, 62, 63, 45, 0, 0, 6.2832); tg.stroke();
+    }
+    g.fillStyle = 'rgba(0,0,0,0.16)';
+    g.beginPath(); g.ellipse(100, 186, 60, 10, 0, 0, 6.2832); g.fill();
+    g.drawImage(tmp, 0, 0);
+    this._drawLabWeapon(g, hyb.weapon, 166, 128, 0.9);
+    return c;
+  };
+  App.prototype._ensureHybridSprite = function (hyb) {
+    if (!hyb) return null;
+    const name = 'HYBRID_' + (hyb.id || 'x');
+    this._hybridSprites = this._hybridSprites || {};
+    const sig = hyb.pa + '|' + hyb.pb + '|' + hyb.weapon;
+    const cached = this._hybridSprites[name];
+    if (cached && cached.sig === sig) return name;
+    const canvas = this._buildHybridCanvas(hyb);
+    const spr = { canvas: canvas, ax: 100, ay: 100, w: 200, h: 200 };
+    Bank.registerSprite(name, spr);
+    this._hybridSprites[name] = { sig: sig, spr: spr };
+    return name;
+  };
+  App.prototype._labLoad = function () {
+    if (this.lab) return this.lab;
+    let data = { hybrids: [] };
+    try {
+      const s = localStorage.getItem('ab_bird_lab_v1');
+      if (s) data = Object.assign(data, JSON.parse(s));
+    } catch (e) {}
+    this.lab = {
+      pa: null, pb: null, slot: 'A', weapon: 'none', hybrids: data.hybrids || [],
+      hatching: null, reveal: null, t: 0, colPage: 0, msg: '', previewSig: ''
+    };
+    for (const h of this.lab.hybrids) { try { this._ensureHybridSprite(h); } catch (e) {} }
+    return this.lab;
+  };
+  App.prototype._labSave = function () {
+    try { localStorage.setItem('ab_bird_lab_v1', JSON.stringify({ hybrids: (this.lab && this.lab.hybrids ? this.lab.hybrids : []).slice(0, 24) })); } catch (e) {}
+  };
+  App.prototype._openLab = function () {
+    if (this.screen && this.screen !== 'lab' && this.screen !== 'dave' && this.screen !== 'game') this._labFrom = this.screen;
+    this._hybridTrial = null;
+    this._labLoad();
+    this._setDataset('classic'); window.ACTIVE_CD = window.CLASSIC_DATA;
+    Sound.stopMusic(); Sound.playMusic('title_theme');
+    this.screen = 'lab'; this.game = null; this.menuPanel = null; this.quitConfirm = false;
+    this._fadeIn();
+  };
+  App.prototype._labBack = function () {
+    const lab = this.lab;
+    if (lab && lab.reveal) { lab.reveal = null; Sound.sfx('menu_back', 0.25); return; }
+    if (lab && lab.hatching) return;
+    const from = this._labFrom || 'menu';
+    if (from === 's_episodes' || from === 's_levels') this._openSeasonsEpisodes();
+    else if (from === 'c_episodes' || from === 'c_levels') this._openClassicEpisodes();
+    else if (from === 'story') this._openStory(this._storyPage || 0);
+    else if (from === 'episodes' || from === 'levels') this._openEpisodes(null);
+    else if (from === 'codex') this._openCodex('birds');
+    else this.showMenu();
+  };
+  App.prototype._labStartHatch = function () {
+    const lab = this._labLoad();
+    if (lab.hatching) return;
+    if (!lab.pa || !lab.pb) { lab.msg = '先在左侧选择两只父母小鸟！'; Sound.sfx('menu_back', 0.25); return; }
+    if (lab.pa === lab.pb) { lab.msg = '换一只不同的父母小鸟，基因才丰富！'; Sound.sfx('menu_back', 0.25); return; }
+    const a = CODEX_BIRDS.find(b => b.key === lab.pa), b = CODEX_BIRDS.find(b => b.key === lab.pb);
+    if (!a || !b) return;
+    const hyb = this._hybridDerive(a, b, lab.weapon);
+    hyb.id = Date.now().toString(36) + Math.floor(Math.random() * 900 + 100).toString(36);
+    lab.msg = '';
+    lab.hatching = { t: 0, dur: 2.8, hyb: hyb, lastTick: -1 };
+    Sound.sfx('menu_select', 0.4);
+  };
+  App.prototype._startHybridTrial = function (hyb) {
+    if (!hyb) return;
+    this._labSave();
+    this._hybridTrial = hyb;
+    this._ensureHybridSprite(hyb);
+    this._setDataset('classic');
+    this.startClassicLevel('pack1/Level15', { skipIntro: true, hybrid: true });
+  };
+  App.prototype._updateLab = function (dt) {
+    const lab = this.lab;
+    if (!lab) return;
+    lab.t = (lab.t || 0) + dt;
+    if (lab.hatching) {
+      const h = lab.hatching;
+      h.t += dt;
+      const tick = Math.floor(h.t / 0.36);
+      if (tick > h.lastTick && h.t < h.dur) { h.lastTick = tick; Sound.sfx('menu_select', 0.22); }
+      if (h.t >= h.dur) {
+        const hyb = h.hyb;
+        lab.hatching = null;
+        lab.hybrids.unshift(hyb);
+        if (lab.hybrids.length > 24) lab.hybrids.length = 24;
+        lab.colPage = 0;
+        this._labSave();
+        this._ensureHybridSprite(hyb);
+        lab.reveal = { hyb: hyb, t: 0, confetti: [] };
+        Sound.sfx('star_1', 0.55);
+        const cols = ['#ffd23a', '#ff6b6b', '#6bd1ff', '#9bff6b', '#ff9bdd', '#ffffff'];
+        for (let i = 0; i < 44; i++) {
+          const a = Math.random() * Math.PI * 2, sp = 120 + Math.random() * 340;
+          lab.reveal.confetti.push({
+            x: W / 2, y: H / 2 - 40, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 150,
+            rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 12, col: cols[i % cols.length],
+            life: 1.1 + Math.random() * 0.9, w: 5 + Math.random() * 7, h: 3 + Math.random() * 5
+          });
+        }
+      }
+    }
+    if (lab.reveal) {
+      const rv = lab.reveal;
+      rv.t += dt;
+      for (const p of rv.confetti) {
+        p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 430 * dt; p.rot += p.vr * dt; p.life -= dt;
+      }
+      rv.confetti = rv.confetti.filter(p => p.life > 0);
+    }
+  };
+  App.prototype._drawLab = function (ctx) {
+    const t = this.time;
+    const lab = this._labLoad();
+    this._drawClassicBackdropMenu(ctx, 'theme1', t, 0.6, 0.88);
+    ctx.fillStyle = 'rgba(18,12,6,0.48)'; ctx.fillRect(0, 0, W, H);
+    this._drawVignette(ctx, 0.5, 0.55);
+    this._drawRibbon(ctx, '孵化实验室 · BIRD LAB', '孵蛋 · 杂交 · 武器');
+    const ws = H / 768;
+    const panel = (x, y, w, h) => {
+      rrectFill(ctx, x + 4, y + 6, w, h, 22, 'rgba(0,0,0,0.32)', null, 0);
+      rrectFill(ctx, x, y, w, h, 22, 'rgba(54,30,12,0.88)', 'rgba(255,225,170,0.55)', 3.5);
+    };
+    panel(26, 84, 474, 560);
+    panel(512, 84, 742, 560);
+    // --- left: parent selection
+    ctx.save();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = '900 23px "Arial Black", "Microsoft YaHei", sans-serif';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(40,20,6,0.85)';
+    ctx.strokeText('1. 选择父母', 44, 106); ctx.fillStyle = '#ffe9b8'; ctx.fillText('1. 选择父母', 44, 106);
+    ctx.restore();
+    const parentItem = (key) => CODEX_BIRDS.find(b => b.key === key) || null;
+    const drawSlot = (x, slotName, key) => {
+      const active = lab.slot === slotName;
+      const hov = this._mx >= x && this._mx <= x + 200 && this._my >= 126 && this._my <= 212;
+      rrectFill(ctx, x, 126, 200, 86, 14, active ? 'rgba(110,70,24,0.92)' : (hov ? 'rgba(80,50,20,0.9)' : 'rgba(40,22,8,0.82)'), active ? '#ffe14a' : 'rgba(255,225,170,0.45)', active ? 4 : 2.5);
+      const it = parentItem(key);
+      ctx.save();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = '900 13px "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = slotName === 'A' ? '#ffd0a0' : '#ffd7ee';
+      ctx.fillText(slotName === 'A' ? '父方' : '母方', x + 14, 141);
+      if (it) {
+        this._codexArt(ctx, it.kind, it.sprite, x + 46, 174, 58, 50);
+        ctx.font = '900 18px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#fff6dc';
+        ctx.fillText(it.cn, x + 88, 166);
+        ctx.font = 'bold 12px "Microsoft YaHei", sans-serif'; ctx.fillStyle = 'rgba(255,235,200,0.65)';
+        ctx.fillText(it.en, x + 88, 190);
+      } else {
+        ctx.font = 'bold 16px "Microsoft YaHei", sans-serif'; ctx.fillStyle = 'rgba(255,235,200,0.55)';
+        ctx.fillText('点击下方小鸟选择', x + 18, 172);
+      }
+      ctx.restore();
+      this.buttons.push({ x: x, y: 126, w: 200, h: 86, cb: () => { lab.slot = slotName; lab.msg = ''; Sound.sfx('menu_select', 0.2); } });
+    };
+    if (!lab.reveal) {
+      drawSlot(40, 'A', lab.pa);
+      drawSlot(282, 'B', lab.pb);
+      // swap button
+      const swHov = this._mx >= 244 && this._mx <= 278 && this._my >= 148 && this._my <= 190;
+      rrectFill(ctx, 244, 152, 34, 34, 10, swHov ? '#8a5a26' : 'rgba(60,34,12,0.9)', 'rgba(255,225,170,0.5)', 2.5);
+      ctx.fillStyle = '#ffe9b8'; ctx.font = 'bold 20px "Microsoft YaHei", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('⇄', 261, 169);
+      this.buttons.push({ x: 242, y: 150, w: 38, h: 38, cb: () => { const tmp = lab.pa; lab.pa = lab.pb; lab.pb = tmp; lab.msg = ''; Sound.sfx('menu_select', 0.22); } });
+    }
+    // bird grid 4x3
+    for (let i = 0; i < CODEX_BIRDS.length; i++) {
+      const b = CODEX_BIRDS[i];
+      const cx = 40 + (i % 4) * 112, cy = 228 + ((i / 4) | 0) * 102, cw = 102, chh = 94;
+      const selA = lab.pa === b.key, selB = lab.pb === b.key;
+      const hov = this._mx >= cx && this._mx <= cx + cw && this._my >= cy && this._my <= cy + chh;
+      ctx.save();
+      ctx.translate(cx + cw / 2, cy + chh / 2);
+      const k = hov && !lab.reveal ? 1.05 : 1; ctx.scale(k, k); ctx.translate(-cw / 2, -chh / 2);
+      rrectFill(ctx, 0, 0, cw, chh, 13, (selA || selB) ? 'rgba(96,62,22,0.95)' : (hov ? 'rgba(72,44,18,0.92)' : 'rgba(40,22,8,0.74)'), selA ? '#ffd45a' : (selB ? '#ff9bd0' : 'rgba(255,225,170,0.35)'), (selA || selB) ? 4 : 2);
+      this._codexArt(ctx, b.kind, b.sprite, cw / 2, 38, 66, 54);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold 13px "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = '#fff3d8';
+      ctx.fillText(b.cn.length > 5 ? b.cn.slice(0, 5) : b.cn, cw / 2, 78);
+      if (selA || selB) {
+        ctx.font = '900 12px "Arial Black", "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = selA ? '#ffd45a' : '#ff9bd0';
+        ctx.fillText(selA ? '父' : '母', 13, 13);
+      }
+      ctx.restore();
+      this.buttons.push({ x: cx, y: cy, w: cw, h: chh, cb: () => {
+        if (lab.hatching) return;
+        if (lab.slot === 'A') { lab.pa = b.key; if (!lab.pb) lab.slot = 'B'; else if (lab.pb === lab.pa) lab.slot = 'B'; }
+        else { lab.pb = b.key; if (!lab.pa) lab.slot = 'A'; else if (lab.pa === lab.pb) lab.slot = 'A'; }
+        lab.msg = '';
+        Sound.sfx('menu_select', 0.22);
+      } });
+    }
+    ctx.save();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 13px "Microsoft YaHei", sans-serif'; ctx.fillStyle = 'rgba(255,235,200,0.75)';
+    ctx.fillText('提示：两只不同的鸟能孵化出更特别的新品种；孵化后可点击底部卡片试玩。', 44, 552);
+    ctx.fillText('点击上方「父方 / 母方」可切换要替换的父母位置。', 44, 574);
+    ctx.restore();
+
+    // --- right: weapons
+    ctx.save();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = '900 23px "Arial Black", "Microsoft YaHei", sans-serif';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(40,20,6,0.85)';
+    ctx.strokeText('2. 选择武器', 532, 106); ctx.fillStyle = '#ffe9b8'; ctx.fillText('2. 选择武器', 532, 106);
+    ctx.restore();
+    for (let i = 0; i < LAB_WEAPONS.length; i++) {
+      const wp = LAB_WEAPONS[i];
+      const wx = 532 + i * 117, wy = 126, ww = 108, wh = 72;
+      const sel = lab.weapon === wp.id;
+      const hov = this._mx >= wx && this._mx <= wx + ww && this._my >= wy && this._my <= wy + wh;
+      rrectFill(ctx, wx, wy, ww, wh, 12, sel ? 'rgba(110,70,24,0.95)' : (hov ? 'rgba(78,48,20,0.92)' : 'rgba(40,22,8,0.76)'), sel ? '#ffe14a' : 'rgba(255,225,170,0.35)', sel ? 4 : 2);
+      if (wp.id === 'none') {
+        ctx.save(); ctx.translate(wx + 26, wy + 34); ctx.fillStyle = wp.color;
+        ctx.beginPath(); ctx.arc(0, 0, 13, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.arc(-4, -4, 4, 0, 6.2832); ctx.fill();
+        ctx.restore();
+      } else {
+        this._drawLabWeapon(ctx, wp.id, wx + 26, wy + 34, 0.72);
+      }
+      ctx.save();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = '900 15px "Microsoft YaHei", sans-serif'; ctx.fillStyle = sel ? '#ffe9b8' : '#fff3d8';
+      ctx.fillText(wp.cn, wx + 48, wy + 30);
+      ctx.font = 'bold 11px "Microsoft YaHei", sans-serif'; ctx.fillStyle = 'rgba(255,235,200,0.6)';
+      ctx.fillText(wp.id === 'none' ? '继承技能' : (SPEC_CN[wp.special] || ''), wx + 48, wy + 50);
+      ctx.restore();
+      this.buttons.push({ x: wx, y: wy, w: ww, h: wh, cb: () => { if (lab.hatching) return; lab.weapon = wp.id; lab.msg = ''; Sound.sfx('menu_select', 0.22); } });
+    }
+    const wpSel = LAB_WEAPONS.find(x => x.id === lab.weapon) || LAB_WEAPONS[0];
+    ctx.save();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.font = 'bold 15px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#ffe6b0';
+    ctx.fillText(wpSel.desc, 534, 210);
+    ctx.restore();
+
+    // --- right: incubator + preview
+    ctx.save();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = '900 23px "Arial Black", "Microsoft YaHei", sans-serif';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(40,20,6,0.85)';
+    ctx.strokeText('3. 孵化台', 532, 262); ctx.fillStyle = '#ffe9b8'; ctx.fillText('3. 孵化台', 532, 262);
+    ctx.restore();
+    const eggCx = 714, eggCy = 408;
+    rrectFill(ctx, 532, 282, 364, 296, 16, 'rgba(22,12,6,0.66)', 'rgba(255,225,170,0.35)', 2.5);
+    // straw nest
+    ctx.save();
+    ctx.strokeStyle = '#8a5a26'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    for (let i = 0; i < 9; i++) {
+      const a0 = Math.PI * (0.08 + i * 0.1), a1 = a0 + 0.24;
+      ctx.beginPath(); ctx.ellipse(eggCx, eggCy + 88, 116 - (i % 3) * 6, 28, 0, a0, a1); ctx.stroke();
+    }
+    ctx.strokeStyle = '#c99752'; ctx.lineWidth = 4;
+    for (let i = 0; i < 7; i++) {
+      const a0 = Math.PI * (0.12 + i * 0.13), a1 = a0 + 0.2;
+      ctx.beginPath(); ctx.ellipse(eggCx, eggCy + 90, 104, 23, 0, a0, a1); ctx.stroke();
+    }
+    ctx.restore();
+    // parent mini portraits above egg
+    const drawMini = (key, mx, my) => {
+      const it = parentItem(key);
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,235,200,0.16)'; ctx.strokeStyle = 'rgba(255,225,170,0.5)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(mx, my, 28, 0, 6.2832); ctx.fill(); ctx.stroke();
+      if (it) this._codexArt(ctx, it.kind, it.sprite, mx, my, 46, 42);
+      ctx.restore();
+    };
+    drawMini(lab.pa, eggCx - 118, 348);
+    drawMini(lab.pb, eggCx + 118, 348);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,225,170,0.45)'; ctx.lineWidth = 3; ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.moveTo(eggCx - 86, 356); ctx.lineTo(eggCx - 46, 380); ctx.moveTo(eggCx + 86, 356); ctx.lineTo(eggCx + 46, 380); ctx.stroke();
+    ctx.restore();
+    // egg / hatching animation
+    const h = lab.hatching;
+    let wob = Math.sin(t * 2.2) * 0.025, prog = 0;
+    if (h) { prog = Math.min(1, h.t / h.dur); wob = Math.sin(h.t * (16 + prog * 14)) * (0.05 + prog * 0.14); }
+    ctx.save();
+    ctx.translate(eggCx, eggCy);
+    ctx.rotate(wob);
+    if (h) { ctx.shadowColor = 'rgba(255,220,120,' + (0.5 + 0.4 * Math.sin(h.t * 12)) + ')'; ctx.shadowBlur = 30; }
+    const eg = ctx.createRadialGradient(-22, -34, 6, 0, 0, 96);
+    eg.addColorStop(0, '#fffdf2'); eg.addColorStop(0.75, '#f6e6bd'); eg.addColorStop(1, '#d8b877');
+    ctx.fillStyle = eg; ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(0, 0, 62, 80, 0, 0, 6.2832); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(200,160,90,0.55)';
+    [[-24, 20, 9], [18, 34, 7], [6, -10, 8], [-12, 48, 6], [28, -4, 6], [-30, -16, 5]].forEach(s => { ctx.beginPath(); ctx.arc(s[0], s[1], s[2], 0, 6.2832); ctx.fill(); });
+    if (h) {
+      ctx.strokeStyle = '#5a3d1a'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      const nCrack = Math.floor(prog * 5);
+      for (let i = 0; i < nCrack; i++) {
+        const yy = -34 + i * 18, dx = (i % 2 === 0 ? 1 : -1) * 10;
+        ctx.beginPath(); ctx.moveTo(-14 + dx, yy); ctx.lineTo(2 - dx, yy + 8); ctx.lineTo(-8 + dx, yy + 17); ctx.lineTo(10 - dx, yy + 24); ctx.stroke();
+      }
+    }
+    ctx.restore();
+    // status text/progress
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (h) {
+      ctx.font = '900 17px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#ffe27a';
+      ctx.fillText('孵化中... ' + Math.round(prog * 100) + '%', eggCx, 536);
+      rrectFill(ctx, eggCx - 120, 554, 240, 12, 6, 'rgba(255,255,255,0.18)', 'rgba(255,225,170,0.4)', 2);
+      rrectFill(ctx, eggCx - 118, 556, Math.max(6, 236 * prog), 8, 4, '#ffd23a', null, 0);
+    } else {
+      ctx.font = 'bold 15px "Microsoft YaHei", sans-serif'; ctx.fillStyle = 'rgba(255,235,200,0.78)';
+      ctx.fillText(lab.msg || (lab.pa && lab.pb ? (lab.pa === lab.pb ? '需要两只不同的父母小鸟' : '准备就绪！点击右侧按钮开始孵化') : '选择父母与武器后开始孵化'), eggCx, 542);
+    }
+    ctx.restore();
+    // preview card
+    const ia = parentItem(lab.pa), ib = parentItem(lab.pb);
+    const prevHyb = (ia && ib) ? this._hybridDerive(ia, ib, lab.weapon) : null;
+    rrectFill(ctx, 912, 282, 322, 296, 16, 'rgba(255,243,214,0.92)', 'rgba(90,50,15,0.55)', 3);
+    if (prevHyb) {
+      let pspr = null;
+      try {
+        const pname = this._ensureHybridSprite(Object.assign({ id: 'preview' }, prevHyb));
+        pspr = Bank.globalSprites[pname];
+      } catch (e) {}
+      const same = lab.pa === lab.pb;
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath(); ctx.ellipse(1073, 430, 58, 11, 0, 0, 6.2832); ctx.fill();
+      if (pspr) ctx.drawImage(pspr.canvas, 1073 - 68, 292, 136, 136);
+      else { ctx.fillStyle = LAB_META[ia.key].color; ctx.beginPath(); ctx.arc(1073, 360, 46, 0, 6.2832); ctx.fill(); }
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 23px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#4a2a0c';
+      ctx.fillText(same ? '需要不同父母' : prevHyb.name, 1073, 460);
+      ctx.font = 'bold 13px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#7a5222';
+      ctx.fillText(ia.cn + ' × ' + ib.cn, 1073, 484);
+      ctx.fillStyle = '#8a3a12';
+      ctx.fillText('技能：' + (SPEC_CN[prevHyb.specialty] || prevHyb.specialty) + ' · 武器：' + wpSel.cn, 1073, 506);
+      ctx.fillStyle = '#7a5222';
+      ctx.fillText('体型 ' + prevHyb.radius.toFixed(2) + ' · 重量 ' + prevHyb.density.toFixed(1), 1073, 528);
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 19px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#6a4418';
+      ctx.fillText('杂交预览', 1073, 330);
+      ctx.font = 'bold 15px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#8a6430';
+      ctx.fillText('选择两只父母小鸟', 1073, 366);
+      ctx.fillText('这里会实时预览', 1073, 392);
+      ctx.fillText('孵出的杂交小鸟与武器', 1073, 418);
+      ctx.restore();
+    }
+    // hatch button
+    const canHatch = !h && lab.pa && lab.pb && lab.pa !== lab.pb;
+    const bx = 912, by = 590, bw = 322, bh = 46;
+    const bHov = this._mx >= bx && this._mx <= bx + bw && this._my >= by && this._my <= by + bh;
+    rrectFill(ctx, bx, by + 4, bw, bh, 16, 'rgba(20,12,4,0.5)', null, 0);
+    const bgGrad = ctx.createLinearGradient(0, by, 0, by + bh);
+    if (canHatch) { bgGrad.addColorStop(0, bHov ? '#ffe066' : '#ffd23a'); bgGrad.addColorStop(1, bHov ? '#f0a020' : '#e8841a'); }
+    else { bgGrad.addColorStop(0, '#8a8f99'); bgGrad.addColorStop(1, '#5f646d'); }
+    rrectFill(ctx, bx, by, bw, bh, 16, bgGrad, canHatch ? '#7a4a0a' : '#3a3f48', 3.5);
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '900 22px "Arial Black", "Microsoft YaHei", sans-serif';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(70,35,5,0.75)';
+    const btnTxt = h ? '孵化中...' : '开始孵化';
+    ctx.strokeText(btnTxt, bx + bw / 2, by + bh / 2 + 1); ctx.fillStyle = canHatch || h ? '#fffbe8' : '#d6dae2';
+    ctx.fillText(btnTxt, bx + bw / 2, by + bh / 2 + 1);
+    ctx.restore();
+    if (!lab.reveal) this.buttons.push({ x: bx, y: by, w: bw, h: bh, cb: () => this._labStartHatch() });
+
+    // --- bottom: hatchery collection
+    ctx.save();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = '900 17px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#ffe9b8';
+    ctx.fillText('孵化仓 ' + lab.hybrids.length + ' 只', 28, 674);
+    ctx.restore();
+    const perPage = 6;
+    const colPages = Math.max(1, Math.ceil(lab.hybrids.length / perPage));
+    if (lab.colPage >= colPages) lab.colPage = colPages - 1;
+    if (lab.colPage < 0) lab.colPage = 0;
+    if (!lab.hybrids.length) {
+      ctx.save();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold 15px "Microsoft YaHei", sans-serif'; ctx.fillStyle = 'rgba(255,235,200,0.65)';
+      ctx.fillText('还没有孵出小鸟，快去孵化第一只吧！孵出后可在这里点击卡片试玩。', 162, 676);
+      ctx.restore();
+    } else {
+      for (let i = 0; i < perPage; i++) {
+        const idx = lab.colPage * perPage + i;
+        const hy = lab.hybrids[idx];
+        if (!hy) break;
+        const hx = 162 + i * 164, hyy = 652, hw = 156, hh = 52;
+        const hov = this._mx >= hx && this._mx <= hx + hw && this._my >= hyy && this._my <= hyy + hh;
+        rrectFill(ctx, hx, hyy, hw, hh, 12, hov ? 'rgba(96,60,22,0.95)' : 'rgba(40,22,8,0.82)', hov ? '#ffe14a' : 'rgba(255,225,170,0.45)', hov ? 3.5 : 2);
+        try {
+          const nm = this._ensureHybridSprite(hy);
+          const spr = Bank.globalSprites[nm];
+          if (spr) ctx.drawImage(spr.canvas, hx + 6, hyy + 4, 44, 44);
+        } catch (e) {}
+        ctx.save();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.font = '900 14px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#fff3d8';
+        ctx.fillText(hy.name, hx + 54, hyy + 18);
+        ctx.font = 'bold 11px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#ffe27a';
+        ctx.fillText((SPEC_CN[hy.specialty] || hy.specialty || '') + ' · 试玩 ▶', hx + 54, hyy + 37);
+        ctx.restore();
+        if (!lab.reveal) this.buttons.push({ x: hx, y: hyy, w: hw, h: hh, cb: () => { Sound.sfx('menu_select', 0.3); this._startHybridTrial(hy); } });
+      }
+      if (colPages > 1) {
+        this._classicRoundButton(ctx, 'BUTTON_ARROW_LEFT', 1210, 678, 34, lab.colPage > 0 ? () => { lab.colPage--; Sound.sfx('menu_select', 0.25); } : null, { alpha: lab.colPage > 0 ? 1 : 0.3, glyph: '◀' });
+        this._classicRoundButton(ctx, 'BUTTON_ARROW_LEFT', 1248, 678, 34, lab.colPage + 1 < colPages ? () => { lab.colPage++; Sound.sfx('menu_select', 0.25); } : null, { alpha: lab.colPage + 1 < colPages ? 1 : 0.3, glyph: '▶', flipX: true });
+      }
+    }
+    // top-right back pill
+    this._classicPill(ctx, W - 78, 34, 104, 38, '返回', () => { Sound.sfx('menu_back', 0.3); this._labBack(); }, { bg: 'rgba(20,16,10,0.68)', bgHover: 'rgba(70,50,25,0.92)', fg: '#ffe9b8', border: 'rgba(255,225,160,0.55)', fontSize: 17 });
+
+    // --- reveal popup
+    if (lab.reveal) {
+      const rv = lab.reveal;
+      const k = Math.min(1, rv.t / 0.28), ease = 1 - Math.pow(1 - k, 3);
+      ctx.save();
+      ctx.fillStyle = 'rgba(8,6,4,' + (0.66 * k) + ')'; ctx.fillRect(0, 0, W, H);
+      for (const p of rv.confetti) {
+        ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+        ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.col;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+      }
+      ctx.translate(W / 2, H / 2); ctx.scale(0.72 + 0.28 * ease, 0.72 + 0.28 * ease); ctx.translate(-W / 2, -H / 2);
+      const pw = 700, ph = 420, px = (W - pw) / 2, py = (H - ph) / 2 - 6;
+      rrectFill(ctx, px + 6, py + 8, pw, ph, 26, 'rgba(0,0,0,0.4)', null, 0);
+      rrectFill(ctx, px, py, pw, ph, 26, '#7a4418', '#2e1606', 7);
+      rrectFill(ctx, px + 16, py + 16, pw - 32, ph - 32, 18, '#fff3d6', 'rgba(90,50,15,0.5)', 3);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 34px "Arial Black", "Microsoft YaHei", sans-serif';
+      ctx.lineJoin = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(60,30,8,0.9)';
+      ctx.strokeText('孵出来啦！', W / 2, py + 54);
+      ctx.fillStyle = '#ffcf3a'; ctx.fillText('孵出来啦！', W / 2, py + 54);
+      try {
+        const nm = this._ensureHybridSprite(rv.hyb);
+        const spr = Bank.globalSprites[nm];
+        ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(px + 178, py + 292, 86, 18, 0, 0, 6.2832); ctx.fill();
+        if (spr) ctx.drawImage(spr.canvas, px + 78, py + 100, 200, 200);
+      } catch (e) {}
+      const ia2 = parentItem(rv.hyb.pa), ib2 = parentItem(rv.hyb.pb);
+      const wName = (LAB_WEAPONS.find(x => x.id === rv.hyb.weapon) || LAB_WEAPONS[0]).cn;
+      ctx.textAlign = 'left';
+      ctx.font = '900 30px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#4a2a0c';
+      ctx.fillText(rv.hyb.name, px + 300, py + 136);
+      ctx.font = 'bold 17px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#7a5222';
+      ctx.fillText('父母：' + (ia2 ? ia2.cn : '?') + ' × ' + (ib2 ? ib2.cn : '?'), px + 300, py + 178);
+      ctx.fillText('武器：' + wName, px + 300, py + 208);
+      ctx.fillStyle = '#8a3a12';
+      ctx.fillText('必杀技：' + (SPEC_CN[rv.hyb.specialty] || rv.hyb.specialty) + '（' + (WSPEC_CN[rv.hyb.specialty] || '') + '）', px + 300, py + 238);
+      ctx.fillStyle = '#7a5222';
+      ctx.fillText('体型 ' + Number(rv.hyb.radius).toFixed(2) + ' · 重量 ' + Number(rv.hyb.density).toFixed(1), px + 300, py + 268);
+      // buttons
+      this.buttons = [];
+      const b1x = px + 128, b2x = px + 396, byy = py + ph - 82, bwid = 210, bhei = 52;
+      const drawBig = (x, y, w, h, txt, c1, c2, hover) => {
+        rrectFill(ctx, x, y + 4, w, h, 15, 'rgba(20,12,4,0.45)', null, 0);
+        const gg = ctx.createLinearGradient(0, y, 0, y + h);
+        gg.addColorStop(0, hover ? c1[0] : c1[1]); gg.addColorStop(1, hover ? c2[0] : c2[1]);
+        rrectFill(ctx, x, y, w, h, 15, gg, '#2e1a08', 3.5);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '900 21px "Arial Black", "Microsoft YaHei", sans-serif';
+        ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(70,35,5,0.7)';
+        ctx.strokeText(txt, x + w / 2, y + h / 2 + 1); ctx.fillStyle = '#fffbe8'; ctx.fillText(txt, x + w / 2, y + h / 2 + 1);
+      };
+      const hov1 = this._mx >= b1x && this._mx <= b1x + bwid && this._my >= byy && this._my <= byy + bhei;
+      const hov2 = this._mx >= b2x && this._mx <= b2x + bwid && this._my >= byy && this._my <= byy + bhei;
+      drawBig(b1x, byy, bwid, bhei, '收入孵化仓', ['#b8dcff', '#7ab8ef'], ['#7aa8d8', '#3f7db5'], hov1);
+      drawBig(b2x, byy, bwid, bhei, '立即试玩 ▶', ['#ffe066', '#ffd23a'], ['#f0a020', '#e8841a'], hov2);
+      ctx.restore();
+      this.buttons.push({ x: b1x + 0, y: byy, w: bwid, h: bhei, cb: () => { lab.reveal = null; Sound.sfx('menu_back', 0.25); } });
+      this.buttons.push({ x: b2x, y: byy, w: bwid, h: bhei, cb: () => { const hy = rv.hyb; lab.reveal = null; Sound.sfx('menu_select', 0.35); this._startHybridTrial(hy); } });
+    }
+  };
+
+  /* ---------------- Crazy Dave intro tutorial (PvZ-style neighbour guide) */
+  const DAVE_STEPS = [
+    { text: '嘿！新邻居！我是疯狂戴夫——就住在猪猪隔壁的那个！\n（他把头上的花盆扶正）……等等，我头上什么时候长草了？！\n听说绿猪偷走了鸟蛋，咱们得用弹弓把小鸟发射出去，好好教训它们！', art: 'eggs' },
+    { text: '看这边！按住弹弓上的小鸟，往后拉得越远，松手飞得越快！\n屏幕上的虚线会显示飞行轨迹——对准绿猪，松手！', art: 'sling' },
+    { text: '小鸟飞到半空时，再点一下屏幕（或者按空格）——它会用出独门必杀技！\n红鸟战吼、黄鸟冲刺、蓝鸟分身、黑鸟爆炸、白鸟下蛋、回旋鸟掉头、粉鸟吐泡泡！', art: 'birds' },
+    { text: '打完关卡，没用上的小鸟会变成加分蛋，胜利还能拿到星星！\n攒下的星星和鸟蛋，可以拿到我的「孵化实验室」里孵蛋哦！', art: 'stars' },
+    { text: '在「孵化实验室」里挑两只小鸟当父母，就能孵出杂交小鸟！\n还能给它装上武器：木槌、炸弹、激光枪、回旋镖、能量盾……\n拆零件、再拼起来，戴夫的手艺，全镇第一！', art: 'hybrid' },
+    { text: '好啦！点「出发」去选个关卡试试手；想再听我唠叨，欢迎页点「戴夫」就行。\n对了，看见我的玉米饼了吗？……算了，先打猪！', art: 'go' }
+  ];
+  App.prototype._maybeDaveIntro = function () {
+    if (this.noTutorials) return;
+    if (/[?&]dave=0/.test(location.search)) return;
+    try { if (localStorage.getItem('ab_dave_intro_seen_v1')) return; } catch (e) {}
+    if (this.screen === 'menu' && !this.dave) this._openDave();
+  };
+  App.prototype._openDave = function (onDone) {
+    if (this.screen && this.screen !== 'dave') this._daveFrom = this.screen;
+    this._setDataset('classic'); window.ACTIVE_CD = window.CLASSIC_DATA;
+    Sound.stopMusic(); Sound.playMusic('title_theme');
+    this.screen = 'dave'; this.game = null; this.menuPanel = null; this.quitConfirm = false;
+    this.dave = { step: 0, t: 0, shown: 0, talk: false, from: this._daveFrom || 'menu', onDone: onDone || null };
+    this._fadeIn();
+  };
+  App.prototype._daveAdvance = function () {
+    const d = this.dave;
+    if (!d) return;
+    const st = DAVE_STEPS[d.step];
+    if (d.shown < st.text.length) { d.shown = st.text.length; d.talk = false; Sound.sfx('menu_select', 0.2); return; }
+    if (d.step + 1 < DAVE_STEPS.length) { d.step++; d.shown = 0; d.t = 0; Sound.sfx('menu_select', 0.26); }
+    else this._daveFinish();
+  };
+  App.prototype._daveFinish = function () {
+    const d = this.dave;
+    try { localStorage.setItem('ab_dave_intro_seen_v1', '1'); } catch (e) {}
+    const cb = d && d.onDone, from = d && d.from;
+    this.dave = null;
+    if (typeof cb === 'function') { cb(); return; }
+    if (from === 'lab') this._openLab(); else this.showMenu();
+  };
+  App.prototype._daveSkip = function () { this._daveFinish(); };
+  App.prototype._updateDave = function (dt) {
+    const d = this.dave;
+    if (!d) return;
+    d.t += dt;
+    const st = DAVE_STEPS[d.step];
+    if (d.shown < st.text.length) {
+      d.shown = Math.min(st.text.length, d.shown + dt * 36);
+      d.talk = true;
+    } else d.talk = false;
+  };
+  /* vector Crazy Dave: pot on head, wild beard, white shirt, frying pan. (cx, feetY, scale) */
+  App.prototype._drawDaveFigure = function (ctx, cx, feetY, s, opt) {
+    opt = opt || {};
+    const t = this.time;
+    const talk = !!opt.talk, wave = opt.wave !== false;
+    ctx.save();
+    ctx.translate(cx, feetY);
+    ctx.scale(s, s);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath(); ctx.ellipse(0, 4, 132, 20, 0, 0, 6.2832); ctx.fill();
+    // legs / shoes
+    ctx.fillStyle = '#6b4a2b'; ctx.strokeStyle = '#35200f'; ctx.lineWidth = 5;
+    rrect(ctx, -58, -162, 48, 140, 16); ctx.fill(); ctx.stroke();
+    rrect(ctx, 10, -162, 48, 140, 16); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#3a2a1c';
+    rrect(ctx, -72, -36, 66, 34, 14); ctx.fill(); ctx.stroke();
+    rrect(ctx, 8, -36, 66, 34, 14); ctx.fill(); ctx.stroke();
+    // torso (white shirt + brown vest)
+    ctx.fillStyle = '#f4f1e6'; ctx.strokeStyle = '#3b2a18'; ctx.lineWidth = 5;
+    rrect(ctx, -88, -282, 176, 138, 34); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#9a6a38';
+    ctx.beginPath(); ctx.moveTo(-66, -280); ctx.lineTo(-40, -280); ctx.lineTo(-50, -152); ctx.lineTo(-78, -152); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(66, -280); ctx.lineTo(40, -280); ctx.lineTo(50, -152); ctx.lineTo(78, -152); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#f4f1e6'; ctx.strokeStyle = '#3b2a18'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-26, -282); ctx.lineTo(0, -252); ctx.lineTo(26, -282); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // left arm holding frying pan
+    ctx.strokeStyle = '#f4f1e6'; ctx.lineWidth = 38;
+    ctx.beginPath(); ctx.moveTo(-74, -246); ctx.quadraticCurveTo(-122, -216, -148, -178); ctx.stroke();
+    ctx.strokeStyle = '#3b2a18'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(-88, -258); ctx.quadraticCurveTo(-134, -230, -160, -194); ctx.stroke();
+    ctx.fillStyle = '#f0c193'; ctx.beginPath(); ctx.arc(-154, -172, 24, 0, 6.2832); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#4b4f58'; ctx.strokeStyle = '#22252b'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(-196, -150, 52, 16, -0.35, 0, 6.2832); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#2a2d33'; ctx.lineWidth = 11;
+    ctx.beginPath(); ctx.moveTo(-158, -162); ctx.lineTo(-112, -176); ctx.stroke();
+    // right arm waving
+    const wav = wave ? Math.sin(t * 3.2) * 0.28 : 0;
+    ctx.save();
+    ctx.translate(78, -246);
+    ctx.rotate(-0.55 + wav);
+    ctx.strokeStyle = '#3b2a18'; ctx.lineWidth = 43;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(58, -44); ctx.stroke();
+    ctx.strokeStyle = '#f4f1e6'; ctx.lineWidth = 34;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(58, -44); ctx.stroke();
+    ctx.fillStyle = '#f0c193'; ctx.strokeStyle = '#3b2a18'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(78, -60, 26, 0, 6.2832); ctx.fill(); ctx.stroke();
+    // fingers wave
+    for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(84 + i * 13, -82 + Math.abs(i) * 5, 9, 0, 6.2832); ctx.fill(); ctx.stroke(); }
+    ctx.restore();
+    // head
+    ctx.fillStyle = '#f0c193'; ctx.strokeStyle = '#3b2a18'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.ellipse(0, -322, 62, 66, 0, 0, 6.2832); ctx.fill(); ctx.stroke();
+    // ears
+    ctx.beginPath(); ctx.ellipse(-62, -316, 12, 18, 0, 0, 6.2832); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(62, -316, 12, 18, 0, 0, 6.2832); ctx.fill(); ctx.stroke();
+    // beard
+    ctx.fillStyle = '#7a5632';
+    ctx.beginPath();
+    ctx.moveTo(-58, -316);
+    ctx.quadraticCurveTo(-76, -270, -46, -246);
+    ctx.quadraticCurveTo(-24, -220, 0, -224);
+    ctx.quadraticCurveTo(24, -220, 46, -246);
+    ctx.quadraticCurveTo(76, -270, 58, -316);
+    ctx.quadraticCurveTo(38, -286, 18, -292);
+    ctx.quadraticCurveTo(0, -280, -18, -292);
+    ctx.quadraticCurveTo(-38, -286, -58, -316);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // mouth (behind moustache) animated when talking
+    const mo = talk ? 8 + Math.abs(Math.sin(t * 22)) * 10 : 4;
+    ctx.fillStyle = '#4a1c18';
+    ctx.beginPath(); ctx.ellipse(0, -270, 17, mo, 0, 0, 6.2832); ctx.fill();
+    if (talk) { ctx.fillStyle = '#fff8ea'; rrect(ctx, -10, -276, 20, 6, 2); ctx.fill(); }
+    // moustache
+    ctx.fillStyle = '#6b4526'; ctx.strokeStyle = '#3b2a18'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(-17, -284, 22, 10, 0.25, 0, 6.2832); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(17, -284, 22, 10, -0.25, 0, 6.2832); ctx.fill(); ctx.stroke();
+    // nose
+    ctx.fillStyle = '#e8a97e'; ctx.strokeStyle = '#3b2a18'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(0, -306, 22, 17, 0, 0, 6.2832); ctx.fill(); ctx.stroke();
+    // eyes
+    const blink = (Math.floor(t * 2.2) % 7 === 3 && (t * 2.2) % 1 < 0.16);
+    for (const ex of [-24, 24]) {
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#3b2a18'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(ex, -336, 15, blink ? 2 : 16, 0, 0, 6.2832); ctx.fill(); ctx.stroke();
+      if (!blink) {
+        ctx.fillStyle = '#4a2f18';
+        ctx.beginPath(); ctx.arc(ex - 4, -334, 6.5, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.beginPath(); ctx.arc(ex - 6, -337, 2.2, 0, 6.2832); ctx.fill();
+      }
+    }
+    // bushy eyebrows
+    ctx.fillStyle = '#6b4526'; ctx.strokeStyle = '#3b2a18'; ctx.lineWidth = 4;
+    ctx.save(); ctx.translate(-27, -360); ctx.rotate(-0.22); rrect(ctx, -18, -7, 36, 13, 6); ctx.fill(); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.translate(27, -360); ctx.rotate(0.22); rrect(ctx, -18, -7, 36, 13, 6); ctx.fill(); ctx.stroke(); ctx.restore();
+    // upside-down terracotta pot on head
+    ctx.fillStyle = '#c96a3a'; ctx.strokeStyle = '#5a2c12'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(-64, -378); ctx.lineTo(-48, -432); ctx.lineTo(48, -432); ctx.lineTo(64, -378); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e08a56'; rrect(ctx, -72, -388, 144, 20, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'; rrect(ctx, -40, -424, 14, 34, 6); ctx.fill();
+    // sprout from pot
+    const sway = Math.sin(t * 2.1) * 6;
+    ctx.strokeStyle = '#3f8f2f'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(0, -432); ctx.quadraticCurveTo(4 + sway * 0.5, -460, sway, -478); ctx.stroke();
+    ctx.fillStyle = '#59b53c'; ctx.strokeStyle = '#2f6b22'; ctx.lineWidth = 4;
+    ctx.save(); ctx.translate(sway, -478); ctx.rotate(-0.55 + sway * 0.01);
+    ctx.beginPath(); ctx.ellipse(-22, 0, 24, 12, 0, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.translate(sway, -478); ctx.rotate(0.5 + sway * 0.01);
+    ctx.beginPath(); ctx.ellipse(20, -6, 22, 11, 0, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.restore();
+    ctx.restore();
+  };
+  App.prototype._drawDave = function (ctx) {
+    const d = this.dave;
+    if (!d) return;
+    const t = this.time;
+    const st = DAVE_STEPS[d.step];
+    // --- PvZ-style front yard scene
+    const sky = ctx.createLinearGradient(0, 0, 0, H * 0.66);
+    sky.addColorStop(0, '#7cc8ff'); sky.addColorStop(0.65, '#c9ecff'); sky.addColorStop(1, '#f3f7d8');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    // sun
+    ctx.fillStyle = 'rgba(255,240,150,0.9)';
+    ctx.beginPath(); ctx.arc(W - 170, 108, 52, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = 'rgba(255,240,150,0.25)'; ctx.beginPath(); ctx.arc(W - 170, 108, 84, 0, 6.2832); ctx.fill();
+    // clouds
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (const c of [[260, 92, 1], [640, 128, 0.75], [980, 78, 0.9]]) {
+      ctx.beginPath(); ctx.ellipse(c[0] + Math.sin(t * 0.2 + c[0]) * 16, c[1], 74 * c[2], 26 * c[2], 0, 0, 6.2832); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(c[0] + 44 * c[2] + Math.sin(t * 0.2 + c[0]) * 16, c[1] - 16 * c[2], 46 * c[2], 24 * c[2], 0, 0, 6.2832); ctx.fill();
+    }
+    // distant hills
+    ctx.fillStyle = '#8fc97a';
+    ctx.beginPath(); ctx.ellipse(220, H * 0.68, 420, 120, 0, 0, 6.2832); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(950, H * 0.68, 480, 130, 0, 0, 6.2832); ctx.fill();
+    // house on the left
+    ctx.fillStyle = '#f2e2c4'; ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 5;
+    ctx.fillRect(40, 232, 290, 232);
+    ctx.fillStyle = '#b4482f'; ctx.beginPath(); ctx.moveTo(10, 240); ctx.lineTo(185, 118); ctx.lineTo(360, 240); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#7a4a26'; ctx.fillRect(150, 336, 86, 128); ctx.strokeRect(150, 336, 86, 128);
+    ctx.fillStyle = '#9fd8ff'; ctx.fillRect(72, 302, 62, 62); ctx.strokeRect(72, 302, 62, 62);
+    ctx.beginPath(); ctx.moveTo(103, 302); ctx.lineTo(103, 364); ctx.moveTo(72, 333); ctx.lineTo(134, 333); ctx.stroke();
+    // picket fence
+    for (let x = 360; x < W + 20; x += 46) {
+      ctx.fillStyle = '#fbf7ee'; ctx.strokeStyle = '#8b8475'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x, 340); ctx.lineTo(x + 14, 320); ctx.lineTo(x + 28, 340); ctx.lineTo(x + 28, 470); ctx.lineTo(x, 470); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = '#fbf7ee'; ctx.strokeStyle = '#8b8475'; ctx.fillRect(350, 376, W - 350, 14); ctx.strokeRect(350, 376, W - 350, 14);
+    ctx.fillRect(350, 432, W - 350, 14); ctx.strokeRect(350, 432, W - 350, 14);
+    // lawn
+    const lawn = ctx.createLinearGradient(0, 458, 0, H);
+    lawn.addColorStop(0, '#86d957'); lawn.addColorStop(1, '#3f9a34');
+    ctx.fillStyle = lawn; ctx.fillRect(0, 458, W, H - 458);
+    ctx.strokeStyle = 'rgba(30,90,25,0.16)'; ctx.lineWidth = 3;
+    for (let i = 0; i < 22; i++) { const gx = 20 + i * 60, gy = 492 + (i % 4) * 26; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + 4, gy - 12); ctx.moveTo(gx + 8, gy); ctx.lineTo(gx + 12, gy - 10); ctx.stroke(); }
+
+    // --- step illustration in the yard
+    const ax = 350, ay = 210;
+    if (st.art === 'eggs') {
+      ctx.fillStyle = 'rgba(255,255,255,0.55)'; rrectFill(ctx, 120, 190, 420, 250, 26, 'rgba(255,255,255,0.42)', 'rgba(120,80,40,0.35)', 4);
+      // nest with stolen eggs + cheeky pig
+      ctx.strokeStyle = '#7a4a1e'; ctx.lineWidth = 8;
+      for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.ellipse(250, 352, 112 - i * 5, 28, 0, 0.15 + i * 0.2, 0.7 + i * 0.2); ctx.stroke(); }
+      ctx.fillStyle = '#fff6e0'; ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 4;
+      for (const e of [[210, 322, -0.2], [252, 310, 0.1], [295, 324, 0.25]]) {
+        ctx.save(); ctx.translate(e[0], e[1]); ctx.rotate(e[2]);
+        ctx.beginPath(); ctx.ellipse(0, 0, 24, 30, 0, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.restore();
+      }
+      this._codexArt(ctx, 'classic', 'PIGLETTE_SMALL_01', 452, 292, 104, 96);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; rrectFill(ctx, 388, 196, 150, 44, 14, 'rgba(255,255,255,0.9)', 'rgba(120,80,40,0.4)', 3);
+      ctx.fillStyle = '#7a3a10'; ctx.font = '900 20px "Microsoft YaHei", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('坏蛋！偷蛋！', 463, 218);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    } else if (st.art === 'sling') {
+      rrectFill(ctx, 104, 176, 520, 286, 26, 'rgba(255,255,255,0.38)', 'rgba(120,80,40,0.35)', 4);
+      // slingshot + pulled bird + dashed trajectory + pig target
+      ctx.save();
+      ctx.strokeStyle = '#6b3f1a'; ctx.lineWidth = 22; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(196, 420); ctx.lineTo(196, 320); ctx.lineTo(158, 262); ctx.moveTo(196, 320); ctx.lineTo(236, 262); ctx.stroke();
+      ctx.strokeStyle = '#8a5426'; ctx.lineWidth = 12;
+      ctx.beginPath(); ctx.moveTo(196, 420); ctx.lineTo(196, 320); ctx.lineTo(158, 262); ctx.moveTo(196, 320); ctx.lineTo(236, 262); ctx.stroke();
+      // bands to pulled bird
+      ctx.strokeStyle = '#3a2414'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(158, 262); ctx.lineTo(126, 344); ctx.moveTo(236, 262); ctx.lineTo(126, 344); ctx.stroke();
+      this._codexArt(ctx, 'classic', 'BIRD_RED', 126, 344, 74, 68);
+      // drag arrow
+      ctx.strokeStyle = '#ffdf3a'; ctx.lineWidth = 8; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(196, 306); ctx.lineTo(126, 374); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(126, 374); ctx.lineTo(136, 346); ctx.moveTo(126, 374); ctx.lineTo(156, 366); ctx.stroke();
+      // dashed flight trajectory
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.setLineDash([10, 12]);
+      ctx.beginPath(); ctx.moveTo(236, 258); ctx.quadraticCurveTo(360, 196, 512, 306); ctx.stroke();
+      ctx.setLineDash([]);
+      this._codexArt(ctx, 'classic', 'PIGLETTE_SMALL_01', 520, 330, 68, 64);
+      ctx.fillStyle = '#ffdf3a'; ctx.font = '900 17px "Microsoft YaHei", sans-serif';
+      ctx.fillText('往后拉 → 松手发射', 286, 438);
+      ctx.restore();
+    } else if (st.art === 'birds') {
+      rrectFill(ctx, 90, 186, 550, 250, 24, 'rgba(255,255,255,0.4)', 'rgba(120,80,40,0.35)', 4);
+      const show = [['RedBird', 'classic'], ['YellowBird', 'classic'], ['SmallBlueBird', 'classic'], ['BlackBird', 'classic'], ['BasicBird2', 'classic'], ['BoomerangBird', 'classic'], ['PinkBird', 'seasons'], ['RedBigBird', 'classic']];
+      for (let i = 0; i < show.length; i++) {
+        const it = CODEX_BIRDS.find(b => b.key === show[i][0]);
+        if (!it) continue;
+        const bx = 138 + (i % 4) * 122, by = 242 + ((i / 4) | 0) * 100;
+        rrectFill(ctx, bx - 48, by - 42, 96, 84, 14, 'rgba(60,36,14,0.7)', 'rgba(255,225,170,0.45)', 2.5);
+        this._codexArt(ctx, it.kind, it.sprite, bx, by - 4, 66, 58);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = 'bold 12px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#fff3d8';
+        ctx.fillText(it.tag || '', bx, by + 30);
+      }
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = '900 18px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#7a3a10';
+      ctx.fillText('飞行中点击 / 空格 = 释放必杀技！', 130, 408);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    } else if (st.art === 'stars') {
+      rrectFill(ctx, 104, 190, 520, 260, 24, 'rgba(255,255,255,0.4)', 'rgba(120,80,40,0.35)', 4);
+      for (let i = 0; i < 3; i++) miniStar(ctx, 190 + i * 104, 286, 42, i === 1 ? '#ffd928' : '#ffe680', '#a86a00');
+      this._codexArt(ctx, 'classic', 'GOLDEN_EGG_1', 274, 392, 72, 76);
+      ctx.fillStyle = '#7a3a10'; ctx.font = '900 18px "Microsoft YaHei", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('星星 + 鸟蛋 → 孵化实验室', 364, 392);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    } else if (st.art === 'hybrid') {
+      rrectFill(ctx, 90, 182, 552, 270, 24, 'rgba(255,255,255,0.42)', 'rgba(120,80,40,0.35)', 4);
+      // two parents -> combined hybrid + weapon icons
+      const pa = CODEX_BIRDS.find(b => b.key === 'RedBird'), pb = CODEX_BIRDS.find(b => b.key === 'YellowBird');
+      rrectFill(ctx, 118, 242, 104, 96, 16, 'rgba(60,36,14,0.7)', 'rgba(255,225,170,0.45)', 2.5);
+      if (pa) this._codexArt(ctx, pa.kind, pa.sprite, 170, 283, 70, 60);
+      rrectFill(ctx, 118, 352, 104, 96, 16, 'rgba(60,36,14,0.7)', 'rgba(255,225,170,0.45)', 2.5);
+      if (pb) this._codexArt(ctx, pb.kind, pb.sprite, 170, 393, 70, 60);
+      ctx.fillStyle = '#7a3a10'; ctx.font = '900 32px "Arial Black", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('+', 252, 320); ctx.fillText('→', 318, 344);
+      try {
+        const nm = this._ensureHybridSprite({ id: 'dave_preview', pa: 'RedBird', pb: 'YellowBird', weapon: 'laser' });
+        const spr = Bank.globalSprites[nm];
+        if (spr) ctx.drawImage(spr.canvas, 344, 250, 170, 170);
+      } catch (e) {}
+      const wps = ['hammer', 'bomb', 'laser', 'boomerang', 'shield'];
+      for (let i = 0; i < wps.length; i++) this._drawLabWeapon(ctx, wps[i], 534 + (i % 3) * 54, 300 + ((i / 3) | 0) * 62, 0.52);
+      ctx.fillStyle = '#7a3a10'; ctx.font = 'bold 15px "Microsoft YaHei", sans-serif';
+      ctx.fillText('拆零件 · 重组装 · 装配武器', 372, 436);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    } else {
+      rrectFill(ctx, 130, 220, 460, 170, 26, 'rgba(255,255,255,0.42)', 'rgba(120,80,40,0.35)', 4);
+      ctx.fillStyle = '#7a3a10'; ctx.font = '900 24px "Microsoft YaHei", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('瞄准绿猪 · 发射小鸟 · 释放必杀技！', 360, 306);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+
+    // --- Dave himself on the right
+    const dk = Math.min(1, d.t / 0.35), de = 1 - Math.pow(1 - dk, 3);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, dk + 0.15);
+    this._drawDaveFigure(ctx, 1040 + (1 - de) * 120, 560, 0.98, { talk: d.talk, wave: true });
+    ctx.restore();
+
+    // --- dialogue panel
+    const px = 64, py = H - 196, pw = W - 128, ph = 166;
+    const sk = Math.min(1, d.t / 0.28);
+    ctx.save();
+    ctx.globalAlpha = sk;
+    ctx.translate(0, (1 - sk) * 26);
+    rrectFill(ctx, px + 5, py + 8, pw, ph, 24, 'rgba(0,0,0,0.4)', null, 0);
+    rrectFill(ctx, px, py, pw, ph, 24, 'rgba(44,26,10,0.94)', '#2a1404', 6);
+    rrectFill(ctx, px + 9, py + 9, pw - 18, ph - 18, 17, 'rgba(255,243,214,0.96)', 'rgba(110,70,25,0.55)', 3);
+    // name plate
+    rrectFill(ctx, px + 30, py - 22, 176, 44, 16, '#6a3c14', '#2e1606', 4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '900 22px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#ffe27a';
+    ctx.fillText('疯狂戴夫', px + 118, py + 2);
+    // text with typewriter
+    const full = st.text;
+    const shown = full.slice(0, Math.floor(d.shown));
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.font = 'bold 21px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#4a2c0e';
+    const lines = [];
+    for (const para of shown.split('\n')) {
+      const ws2 = wrapLines(ctx, para || ' ', pw - 120);
+      for (const ln of ws2) lines.push(ln);
+    }
+    lines.slice(0, 4).forEach((ln, i) => ctx.fillText(ln, px + 46, py + 28 + i * 29));
+    // continue prompt
+    const doneTyping = d.shown >= full.length;
+    const blink2 = 0.55 + 0.45 * Math.sin(t * 6);
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.font = '900 17px "Microsoft YaHei", sans-serif';
+    ctx.globalAlpha = sk * (doneTyping ? blink2 : 0.35);
+    ctx.fillStyle = '#a0561a';
+    const ptxt = d.step === DAVE_STEPS.length - 1 ? '点击 / 空格：出发 ▶' : '点击 / 空格：继续 ▶';
+    ctx.fillText(ptxt, px + pw - 34, py + ph - 26);
+    // page dots
+    ctx.globalAlpha = sk;
+    for (let i = 0; i < DAVE_STEPS.length; i++) {
+      const dx = px + 46 + i * 20, dy = py + ph - 24;
+      ctx.beginPath(); ctx.arc(dx, dy, 6, 0, 6.2832);
+      ctx.fillStyle = i === d.step ? '#ffb020' : 'rgba(120,80,40,0.3)'; ctx.fill();
+    }
+    ctx.restore();
+    // buttons: full screen = advance (lowest), skip pill = skip (highest)
+    this.buttons = [];
+    this.buttons.push({ x: 0, y: 0, w: W, h: H, cb: () => this._daveAdvance() });
+    this._classicPill(ctx, W - 92, 36, 132, 40, '跳过教学 ▶', () => { Sound.sfx('menu_back', 0.3); this._daveSkip(); }, { bg: 'rgba(44,26,10,0.82)', bgHover: 'rgba(90,55,22,0.95)', fg: '#ffe9b8', border: 'rgba(255,225,160,0.65)', fontSize: 16 });
   };
 
 })();
