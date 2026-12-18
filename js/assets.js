@@ -5,20 +5,25 @@
      - Angry Birds Seasons 2.1.0   (SEASONS_DATA,  assets/seasons/images, falls back to Classic art) */
 (function () {
   'use strict';
-  const ROOTS = { space: 'assets/images/', classic: 'assets/classic/images/', seasons: 'assets/seasons/images/' };
+  const ROOTS = {
+    space: 'assets/images/', classic: 'assets/classic/images/', seasons: 'assets/seasons/images/',
+    rio: 'assets/rio/images/', sw: 'assets/sw/images/', sw2: 'assets/sw2/images/'
+  };
+  const MODES = ['space', 'classic', 'seasons', 'rio', 'sw', 'sw2'];
+  const DATA_GLOBALS = { space: 'GAME_DATA', classic: 'CLASSIC_DATA', seasons: 'SEASONS_DATA', rio: 'RIO_DATA', sw: 'SW_DATA', sw2: 'SW2_DATA' };
 
   const Bank = {
     mode: 'space',
     images: {},
     loaded: true,
-    loadedModes: { space: false, classic: false, seasons: false },
+    loadedModes: { space: false, classic: false, seasons: false, rio: false, sw: false, sw2: false },
     spriteCache: new Map(), compCache: new Map(), missing: new Set(),
     globalSprites: {},
     /* Runtime-generated sprites (e.g. hybrid birds) available in every dataset mode. */
     registerSprite(name, spr) {
       if (!name) return;
       if (spr) this.globalSprites[name] = spr; else delete this.globalSprites[name];
-      for (const m of ['space', 'classic', 'seasons']) {
+      for (const m of MODES) {
         const ds = this._ds[m];
         if (ds) { ds.spriteCache.delete(name); }
       }
@@ -34,11 +39,15 @@
       return this._ds[mode];
     },
     _dataFor(mode) {
-      if (mode === 'classic') return window.CLASSIC_DATA || {};
-      if (mode === 'seasons') return window.SEASONS_DATA || {};
-      return window.GAME_DATA || {};
+      const g = DATA_GLOBALS[mode] || DATA_GLOBALS.space;
+      return window[g] || {};
     },
     _data() { return this._dataFor(this.mode); },
+    _modeOf(D) {
+      if (!D) return this.mode;
+      for (const m of MODES) { if (D === window[DATA_GLOBALS[m]]) return m; }
+      return this.mode;
+    },
     _sync() {
       const ds = this._dsFor(this.mode);
       this.images = ds.images;
@@ -49,7 +58,7 @@
     },
     /* Switch the active dataset (each dataset keeps its own image + sprite caches). */
     setMode(mode) {
-      this.mode = (mode === 'classic' || mode === 'seasons') ? mode : 'space';
+      this.mode = MODES.indexOf(mode) >= 0 ? mode : 'space';
       this._sync();
       return this.mode;
     },
@@ -125,25 +134,41 @@
       });
     },
 
+    /* Preload textures/images for Rio / Star Wars / Star Wars II datasets. */
+    loadMode(mode, onProgress) {
+      if (MODES.indexOf(mode) < 0) return Promise.resolve();
+      const D = this._dataFor(mode);
+      const ds = this._dsFor(mode);
+      const texs = new Set();
+      for (const k in (D.sprites || {})) texs.add(D.sprites[k][0]);
+      if (Array.isArray(D.imageFiles)) for (const f of D.imageFiles) texs.add(f);
+      for (const k in (D.textures || {})) texs.add(D.textures[k]);
+      return this._loadTextures(Array.from(texs), ROOTS[mode], ds, onProgress).then(() => {
+        this.loadedModes[mode] = true;
+        if (this.mode === mode) this._sync();
+      });
+    },
+
     /* Image lookup in the dataset that OWNS the sprite definition (never mix same-named sheets across games). */
     _imgFor(D, tex) {
       if (!tex) return null;
-      const mode = (D === window.SEASONS_DATA) ? 'seasons' : ((D === window.CLASSIC_DATA) ? 'classic' : ((D === window.GAME_DATA) ? 'space' : this.mode));
+      const mode = this._modeOf(D);
       return this._dsFor(mode).images[tex] || null;
+    },
+
+    _fallbackOrder() {
+      if (this.mode === 'space') return ['space'];
+      if (this.mode === 'classic') return ['classic', 'seasons'];
+      if (this.mode === 'seasons') return ['seasons', 'classic'];
+      return [this.mode, 'seasons', 'classic']; // rio / sw / sw2: share the official KA3D UI sprites
     },
 
     _resolve(name) {
       if (!name) return null;
-      const D = this._data();
-      if (D.sprites && D.sprites[name]) return { D: D, kind: 's' };
-      if (D.comps && D.comps[name]) return { D: D, kind: 'c' };
-      if (this.mode !== 'space') {
-        const C = window.CLASSIC_DATA;
-        if (C && C.sprites && C.sprites[name]) return { D: C, kind: 's' };
-        if (C && C.comps && C.comps[name]) return { D: C, kind: 'c' };
-        const S = window.SEASONS_DATA;
-        if (S && S.sprites && S.sprites[name]) return { D: S, kind: 's' };
-        if (S && S.comps && S.comps[name]) return { D: S, kind: 'c' };
+      for (const m of this._fallbackOrder()) {
+        const D = this._dataFor(m);
+        if (D.sprites && D.sprites[name]) return { D: D, kind: 's' };
+        if (D.comps && D.comps[name]) return { D: D, kind: 'c' };
       }
       return null;
     },
@@ -156,6 +181,13 @@
       if (Array.isArray(name)) name = name[0];
       const D = this._data();
       const tmap = D.textures || {};
+      const newMode = (this.mode === 'rio' || this.mode === 'sw' || this.mode === 'sw2');
+      if (newMode) {
+        if (tmap[name]) return this._dsFor(this.mode).images[tmap[name]] || null;
+        const f = tmap[name + '.png'] || (/\.(png|jpg)$/i.test(name) ? name : (name + '.png'));
+        const own = this._dsFor(this.mode).images;
+        return own[tmap[name]] || own[f] || null;
+      }
       if (this.mode === 'space') {
         const file = tmap[name] || (/\.(png|jpg)$/i.test(name) ? name : (name + '.png'));
         return this._dsFor('space').images[file] || null;
@@ -192,7 +224,7 @@
       c.width = w; c.height = h;
       c.getContext('2d').drawImage(img, e[1], e[2], w, h, 0, 0, w, h);
       let ax = e[5], ay = e[6];
-      if (this.mode === 'space') {
+      if (this._modeOf(D) === 'space') {
         // some PC atlas entries store 65535 (-1 sentinel) for the pivot -> use center
         if (ax > 65530 || ax > w + 50 || ax < -50) ax = w / 2;
         if (ay > 65530 || ay > h + 50 || ay < -50) ay = h / 2;

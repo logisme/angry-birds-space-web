@@ -835,5 +835,402 @@
       ctx.restore();
     }
   };
+  /* ================================================================ REV6 comics
+     American comic-book / space-comic bridges connecting Seasons -> Rio -> Star Wars -> Star Wars II.
+     Scenes freely mix official Rio / Star Wars / Star Wars II sprites (switching the SpriteBank mode). */
+  BRIDGE.bridge_rio = {
+    issue: '#5', price: '20¢', title: 'RIO CALLING!', subtitle: '季节版 → Rio',
+    pages: [
+      [
+        { scene: 'rioBeach', bubble: { text: 'SQUAWK!', x: 0.16, y: 0.15, tail: 'down' } },
+        { scene: 'rioCarnival', sfx: 'SAMBA!' }
+      ],
+      [
+        { scene: 'rioNigel', bubble: { text: 'HA HA HA!', x: 0.84, y: 0.16, tail: 'down' } },
+        { scene: 'rioRescue', sfx: 'FWOOOSH!' }
+      ]
+    ]
+  };
+  BRIDGE.bridge_starwars = {
+    issue: '#6', price: '20¢', title: 'FORCE AWAKENS!', subtitle: 'Rio → Star Wars',
+    pages: [
+      [
+        { scene: 'rioWarp', sfx: 'ZAP!' },
+        { scene: 'swSpace', bubble: { text: '?!', x: 0.14, y: 0.15, tail: 'down' } }
+      ],
+      [
+        { scene: 'swTatooine', bubble: { text: 'CHIRP!', x: 0.82, y: 0.15, tail: 'down' } },
+        { scene: 'swSaber', sfx: 'VWOOM!' }
+      ]
+    ]
+  };
+  BRIDGE.bridge_sw2 = {
+    issue: '#7', price: '20¢', title: 'TWO SIDES!', subtitle: 'Star Wars → Star Wars II',
+    pages: [
+      [
+        { scene: 'sw2Choose', bubble: { text: 'CHOOSE!', x: 0.5, y: 0.12, tail: 'down' } },
+        { scene: 'sw2Light', sfx: 'SHING!' }
+      ],
+      [
+        { scene: 'sw2Dark', bubble: { text: 'HA HA!', x: 0.85, y: 0.15, tail: 'down' } },
+        { scene: 'sw2Clash', sfx: 'CLASH!' }
+      ]
+    ]
+  };
+  BRIDGE.bridge_finale2 = {
+    issue: '#8', price: '20¢', title: 'FOREVER!', subtitle: '五部曲 · 大结局',
+    pages: [
+      [
+        { scene: 'allStars', bubble: { text: 'YAY!', x: 0.15, y: 0.15, tail: 'down' } },
+        { scene: 'allUniverse', sfx: 'CHEERS!' }
+      ],
+      [
+        { scene: 'finaleEgg2', bubble: { text: 'GRUNT…', x: 0.82, y: 0.16, tail: 'down' } },
+        { scene: 'toBeContinued' }
+      ]
+    ]
+  };
+
+  function drawModeSprite(ctx, mode, name, cx, cy, scale, ang, alpha) {
+    const prev = Bank.mode;
+    if (prev !== mode) Bank.setMode(mode);
+    const r = Bank.getSprite(name);
+    if (prev !== mode) Bank.setMode(prev);
+    if (!r) return false;
+    ctx.save();
+    if (alpha !== undefined) ctx.globalAlpha *= alpha;
+    ctx.translate(cx, cy);
+    if (ang) ctx.rotate(ang);
+    ctx.drawImage(r.canvas, -r.w * scale / 2, -r.h * scale / 2, r.w * scale, r.h * scale);
+    ctx.restore();
+    return true;
+  }
+  /* Draw an official sprite fitted to a target height (keeps aspect). */
+  function drawModeFit(ctx, mode, name, cx, cy, maxH, ang, alpha) {
+    const prev = Bank.mode;
+    if (prev !== mode) Bank.setMode(mode);
+    const r = Bank.getSprite(name);
+    if (prev !== mode) Bank.setMode(prev);
+    if (!r) return false;
+    const k = Math.min(maxH / r.h, (maxH * 1.45) / r.w);
+    ctx.save();
+    if (alpha !== undefined) ctx.globalAlpha *= alpha;
+    ctx.translate(cx, cy);
+    if (ang) ctx.rotate(ang);
+    ctx.drawImage(r.canvas, -r.w * k / 2, -r.h * k / 2, r.w * k, r.h * k);
+    ctx.restore();
+    return true;
+  }
+  const EXTRA_SCENES = {
+    rioBeach(ctx, w, h, t) {
+      const gy = h * 0.76;
+      Bridge.sky(ctx, w, h, '#ffb347', '#ffe9a8');
+      const sg = ctx.createRadialGradient(w * 0.74, gy - 30, 8, w * 0.74, gy - 30, h * 0.36);
+      sg.addColorStop(0, 'rgba(255,246,200,0.95)'); sg.addColorStop(1, 'rgba(255,200,90,0)');
+      ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(w * 0.74, gy - 30, h * 0.36, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = '#ffe27a'; ctx.strokeStyle = '#141414'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(w * 0.74, gy - 30, h * 0.11, 0, 6.2832); ctx.fill(); ctx.stroke();
+      // ocean + beach
+      ctx.fillStyle = '#2a9dc4'; ctx.fillRect(0, gy - 26, w, h * 0.14);
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 3;
+      for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(w * 0.08 + i * w * 0.18, gy - 14 + Math.sin(t * 2 + i) * 3); ctx.quadraticCurveTo(w * 0.16 + i * w * 0.18, gy - 22, w * 0.24 + i * w * 0.18, gy - 14); ctx.stroke(); }
+      ctx.fillStyle = '#e9c27a'; ctx.fillRect(0, gy + 12, w, h - gy);
+      ctx.fillStyle = '#d4a55c'; ctx.fillRect(0, gy + 12, w, 8);
+      // palm tree
+      ctx.strokeStyle = '#141414'; ctx.lineWidth = 16; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(w * 0.1, gy + 20); ctx.quadraticCurveTo(w * 0.13, gy - h * 0.2, w * 0.08, gy - h * 0.34); ctx.stroke();
+      ctx.strokeStyle = '#8a5a2a'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(w * 0.1, gy + 20); ctx.quadraticCurveTo(w * 0.13, gy - h * 0.2, w * 0.08, gy - h * 0.34); ctx.stroke();
+      for (let i = 0; i < 5; i++) {
+        const a = -2.7 + i * 0.62;
+        ctx.save(); ctx.translate(w * 0.08, gy - h * 0.34); ctx.rotate(a);
+        ctx.fillStyle = '#2f8f3a'; ctx.strokeStyle = '#141414'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.ellipse(w * 0.075, 0, w * 0.08, h * 0.04, 0, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.restore();
+      }
+      drawModeFit(ctx, 'rio', 'R2_BIRD_RED_NORMAL', w * 0.36, gy - 16, h * 0.2);
+      drawModeFit(ctx, 'rio', 'R2_BIRD_YELLOW_NORMAL', w * 0.48, gy - 12, h * 0.16);
+      drawModeFit(ctx, 'rio', 'R2_BIRD_BLUE_NORMAL', w * 0.58, gy - 8, h * 0.11);
+      drawModeFit(ctx, 'rio', 'R2_BIRD_BLACK_NORMAL', w * 0.69, gy - 14, h * 0.19);
+      drawModeFit(ctx, 'rio', 'R2_BIRD_WHITE_NORMAL', w * 0.81, gy - 12, h * 0.18);
+      drawModeFit(ctx, 'rio', 'MONKEY_STAND_DEFAULT_1', w * 0.2, gy - 10, h * 0.2);
+      // cage with stolen eggs
+      drawModeFit(ctx, 'rio', 'R2_B_CAGE_1', w * 0.92, gy - 14, h * 0.24);
+    },
+    rioCarnival(ctx, w, h, t) {
+      const gy = h * 0.8;
+      Bridge.sky(ctx, w, h, '#1b103a', '#5a2a8a');
+      Bridge.stars(ctx, w, h, t, 40, 7);
+      // big top tent stripes
+      ctx.fillStyle = '#c9342a'; ctx.strokeStyle = '#141414'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(w * 0.5, h * 0.08); ctx.quadraticCurveTo(w * 0.72, h * 0.42, w * 0.72, gy); ctx.lineTo(w * 0.28, gy); ctx.quadraticCurveTo(w * 0.28, h * 0.42, w * 0.5, h * 0.08); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.save(); ctx.beginPath(); ctx.moveTo(w * 0.5, h * 0.08); ctx.quadraticCurveTo(w * 0.72, h * 0.42, w * 0.72, gy); ctx.lineTo(w * 0.28, gy); ctx.quadraticCurveTo(w * 0.28, h * 0.42, w * 0.5, h * 0.08); ctx.closePath(); ctx.clip();
+      ctx.fillStyle = '#f5efe0';
+      for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(w * 0.5, h * 0.08); ctx.lineTo(w * 0.2 + i * w * 0.13, gy); ctx.lineTo(w * 0.27 + i * w * 0.13, gy); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+      // stage lights
+      for (let i = 0; i < 5; i++) {
+        const lx = w * (0.14 + i * 0.18);
+        ctx.fillStyle = ['#ffe14a', '#ff6a5a', '#6ad8ff', '#b08aff', '#7dff8a'][i];
+        ctx.globalAlpha = 0.75; ctx.beginPath(); ctx.moveTo(lx, 0); ctx.lineTo(lx - 46, gy); ctx.lineTo(lx + 46, gy); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#141414'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(lx, 10, 12, 0, 6.2832); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = '#7a3a1a'; ctx.fillRect(0, gy, w, h - gy);
+      ctx.fillStyle = '#a85a2a'; ctx.fillRect(0, gy, w, 12);
+      // samba birds
+      drawModeFit(ctx, 'rio', 'R2_BIRD_RED_NORMAL', w * 0.32, gy - 30 + Math.sin(t * 6) * 6, h * 0.22, Math.sin(t * 6) * 0.12);
+      drawModeFit(ctx, 'rio', 'R2_BIRD_YELLOW_NORMAL', w * 0.48, gy - 26 + Math.cos(t * 6) * 6, h * 0.18, Math.cos(t * 6) * 0.14);
+      drawModeFit(ctx, 'rio', 'R2_BIRD_BLUE_NORMAL', w * 0.6, gy - 20 + Math.sin(t * 6 + 1) * 5, h * 0.12);
+      drawModeFit(ctx, 'rio', 'MONKEY_STAND_DEFAULT_1', w * 0.76, gy - 30 + Math.sin(t * 5) * 5, h * 0.24, Math.sin(t * 5) * 0.1);
+      drawModeFit(ctx, 'rio', 'R2_BIRD_BLACK_NORMAL', w * 0.86, gy - 22, h * 0.18);
+      // confetti
+      for (let i = 0; i < 24; i++) {
+        const cx = (i * 97 + t * 60 * ((i % 3) + 1)) % w, cy = (i * 53 + t * 90) % gy;
+        ctx.fillStyle = ['#ffe14a', '#ff6a5a', '#6ad8ff', '#ffffff'][i % 4];
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * 3 + i); ctx.fillRect(-5, -3, 10, 6); ctx.restore();
+      }
+    },
+    rioNigel(ctx, w, h, t) {
+      const gy = h * 0.82;
+      Bridge.sky(ctx, w, h, '#0c1230', '#2a3a7a');
+      Bridge.stars(ctx, w, h, t, 46, 9);
+      // city rooftops silhouette
+      ctx.fillStyle = '#101828';
+      for (let i = 0; i < 7; i++) { const bw = w * 0.16, bh = h * (0.16 + (i % 3) * 0.08); ctx.fillRect(i * bw - 6, gy - bh, bw + 4, bh + h); ctx.fillStyle = 'rgba(255,220,120,0.75)'; for (let j = 0; j < 3; j++) ctx.fillRect(i * bw + 12 + j * 16, gy - bh + 14 + (j % 2) * 18, 8, 10); ctx.fillStyle = '#101828'; }
+      // big evil cockatoo
+      drawModeFit(ctx, 'rio', 'NIGEL_FLY_1_DAMAGE_1', w * 0.56, h * 0.42 + Math.sin(t * 2.2) * 8, h * 0.62, -0.05);
+      // monkeys with cages
+      drawModeFit(ctx, 'rio', 'MONKEY_STAND_DEFAULT_1', w * 0.16, gy - 34, h * 0.3);
+      drawModeFit(ctx, 'rio', 'R2_B_CAGE_1', w * 0.86, gy - 40, h * 0.36);
+      ctx.fillStyle = '#ffe14a'; ctx.strokeStyle = '#141414'; ctx.lineWidth = 4;
+      for (const e of [[w * 0.82, gy - 70], [w * 0.9, gy - 64]]) { ctx.beginPath(); ctx.ellipse(e[0], e[1], 12, 16, 0.2, 0, 6.2832); ctx.fill(); ctx.stroke(); }
+    },
+    rioRescue(ctx, w, h, t) {
+      const gy = h * 0.8;
+      Bridge.sky(ctx, w, h, '#2a9df4', '#c8f0ff');
+      Bridge.cloud(ctx, w * 0.2 + Math.sin(t * 0.4) * 14, h * 0.2, 1.0);
+      Bridge.cloud(ctx, w * 0.74 + Math.sin(t * 0.3 + 2) * 12, h * 0.14, 0.8);
+      // plane silhouette releasing birds
+      ctx.save(); ctx.translate(w * 0.5, h * 0.22); ctx.fillStyle = '#e8edf4'; ctx.strokeStyle = '#141414'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(-w * 0.18, 0); ctx.quadraticCurveTo(0, -22, w * 0.16, -4); ctx.lineTo(w * 0.2, 6); ctx.lineTo(-w * 0.16, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-w * 0.04, 0); ctx.lineTo(w * 0.03, -34); ctx.lineTo(w * 0.09, -2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#3fa84a'; ctx.fillRect(0, gy, w, h - gy);
+      ctx.fillStyle = '#5ac45a'; ctx.fillRect(0, gy, w, 10);
+      // rescued flock with jewels
+      const birds = [['R2_BIRD_RED_NORMAL', 0.2, 0.22, 0], ['R2_BIRD_YELLOW_NORMAL', 0.36, 0.18, 1], ['R2_BIRD_BLUE_NORMAL', 0.5, 0.14, 2], ['R2_BIRD_BLACK_NORMAL', 0.63, 0.2, 3], ['R2_BIRD_WHITE_NORMAL', 0.78, 0.2, 4], ['R2_BIRD_BOOMERANG_NORMAL', 0.9, 0.17, 5]];
+      for (const [sn, xf, hf, i] of birds) drawModeFit(ctx, 'rio', sn, w * xf, gy - h * hf * 0.45 + Math.sin(t * 3 + i) * 5, h * hf);
+      // sparkling jewels
+      for (let i = 0; i < 6; i++) Bridge.star(ctx, w * (0.14 + i * 0.15), gy - h * 0.34 - Math.sin(t * 3 + i) * 8, 10 + (i % 2) * 4, '#6ad8ff');
+    },
+    rioWarp(ctx, w, h, t) {
+      const gy = h * 0.84;
+      Bridge.sky(ctx, w, h, '#1b0f3a', '#3a2a8a');
+      Bridge.stars(ctx, w, h, t, 60, 13);
+      // city skyline
+      ctx.fillStyle = '#141024';
+      for (let i = 0; i < 8; i++) { const bw = w * 0.14, bh = h * (0.1 + (i % 3) * 0.06); ctx.fillRect(i * bw - 4, gy - bh, bw, bh + h); ctx.fillStyle = 'rgba(255,210,90,0.7)'; for (let j = 0; j < 4; j++) ctx.fillRect(i * bw + 8 + (j % 2) * 14, gy - bh + 10 + ((j / 2) | 0) * 16, 6, 8); ctx.fillStyle = '#141024'; }
+      // swirling blue portal
+      const px = w * 0.5, py = h * 0.36;
+      const g = ctx.createRadialGradient(px, py, 6, px, py, h * 0.4);
+      g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.35, 'rgba(110,210,255,0.85)'); g.addColorStop(1, 'rgba(40,80,220,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, h * 0.4, 0, 6.2832); ctx.fill();
+      for (let i = 0; i < 3; i++) { ctx.strokeStyle = i === 1 ? '#bfefff' : '#6ab8ff'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(px, py, h * (0.18 + i * 0.07), t * (1.2 + i * 0.4), t * (1.2 + i * 0.4) + Math.PI * 1.45); ctx.stroke(); }
+      // birds being pulled up
+      const birds = ['R2_BIRD_RED_NORMAL', 'R2_BIRD_YELLOW_NORMAL', 'R2_BIRD_BLUE_NORMAL', 'R2_BIRD_WHITE_NORMAL'];
+      for (let i = 0; i < birds.length; i++) {
+        const k = ((t * 0.3 + i * 0.25) % 1);
+        const bx = w * 0.5 + Math.cos(i * 1.7 + t) * w * 0.22, by = gy - 20 - k * h * 0.5;
+        drawModeFit(ctx, 'rio', birds[i], bx, by, h * (0.2 - k * 0.08), t * 2 + i, 1 - k * 0.5);
+      }
+      // speed streaks
+      ctx.strokeStyle = 'rgba(180,230,255,0.6)'; ctx.lineWidth = 3;
+      for (let i = 0; i < 12; i++) { const ax = (i * 131) % w, ay = (i * 71) % h; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(px + (ax - px) * 1.5, py + (ay - py) * 1.5); ctx.stroke(); }
+    },
+    swSpace(ctx, w, h, t) {
+      Bridge.sky(ctx, w, h, '#070a24', '#1a2560');
+      Bridge.stars(ctx, w, h, t, 80, 17);
+      Bridge.planet(ctx, w * 0.14, h * 0.7, h * 0.2, '#ffd58a', '#c96e24', null);
+      // star destroyer triangle
+      ctx.save(); ctx.translate(w * 0.62, h * 0.38); ctx.fillStyle = '#8a93a3'; ctx.strokeStyle = '#141414'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(0, -h * 0.16); ctx.lineTo(w * 0.3, h * 0.12); ctx.lineTo(-w * 0.3, h * 0.12); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#5c6470'; ctx.fillRect(-w * 0.07, h * 0.04, w * 0.14, h * 0.045);
+      ctx.fillStyle = '#6ad8ff'; ctx.fillRect(-w * 0.14, h * 0.085, w * 0.03, 8); ctx.fillRect(w * 0.11, h * 0.085, w * 0.03, 8);
+      ctx.restore();
+      for (let i = 0; i < 3; i++) { const k = (t * 0.4 + i * 0.33) % 1; drawModeFit(ctx, 'sw', 'BIRD_SW_RED_NORMAL', w * (0.12 + k * 0.7), h * (0.3 + i * 0.14) + Math.sin(t * 3 + i) * 8, h * 0.17, 0.2, 1); }
+    },
+    swTatooine(ctx, w, h, t) {
+      const gy = h * 0.78;
+      Bridge.sky(ctx, w, h, '#ff9a5a', '#ffe0a8');
+      ctx.fillStyle = '#fff3c0'; ctx.strokeStyle = '#141414'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(w * 0.68, h * 0.3, h * 0.09, 0, 6.2832); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(w * 0.82, h * 0.24, h * 0.06, 0, 6.2832); ctx.fill(); ctx.stroke();
+      Bridge.hills(ctx, w, h, gy, ['#e0a45a', '#c2823a'], t, 0);
+      ctx.fillStyle = '#c2823a'; ctx.fillRect(0, gy, w, h - gy);
+      // igloo
+      ctx.fillStyle = '#f0e6d2'; ctx.strokeStyle = '#141414'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(w * 0.18, gy, h * 0.15, Math.PI, 0); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.arc(w * 0.18, gy - 4, h * 0.05, Math.PI, 0); ctx.fill(); ctx.stroke();
+      // Luke bird + blue lightsaber
+      drawModeFit(ctx, 'sw', 'BIRD_SW_RED_NORMAL', w * 0.42, gy - h * 0.14 + Math.sin(t * 2.5) * 4, h * 0.24);
+      ctx.save(); ctx.strokeStyle = 'rgba(120,220,255,0.45)'; ctx.lineWidth = 24; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(w * 0.5, gy - h * 0.24); ctx.lineTo(w * 0.62, gy - h * 0.42 - Math.sin(t * 3) * 6); ctx.stroke();
+      ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(w * 0.5, gy - h * 0.24); ctx.lineTo(w * 0.62, gy - h * 0.42 - Math.sin(t * 3) * 6); ctx.stroke(); ctx.restore();
+      drawModeFit(ctx, 'sw', 'BIRD_SW_YELLOW_NORMAL', w * 0.28, gy - h * 0.1, h * 0.15);
+      drawModeFit(ctx, 'sw', 'PIG_SW_STORMTROOPER_NORMAL', w * 0.8, gy - h * 0.1, h * 0.15);
+    },
+    swSaber(ctx, w, h, t) {
+      Bridge.sky(ctx, w, h, '#1a0d2e', '#3a1a4a');
+      Bridge.stars(ctx, w, h, t, 50, 21);
+      const cy = h * 0.6;
+      // red vs blue blades
+      ctx.save(); ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(255,70,60,0.55)'; ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(w * 0.56, cy); ctx.lineTo(w * 0.86, h * 0.22); ctx.stroke();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(w * 0.56, cy); ctx.lineTo(w * 0.86, h * 0.22); ctx.stroke();
+      ctx.strokeStyle = 'rgba(90,200,255,0.55)'; ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(w * 0.44, cy); ctx.lineTo(w * 0.16, h * 0.26); ctx.stroke();
+      ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(w * 0.44, cy); ctx.lineTo(w * 0.16, h * 0.26); ctx.stroke();
+      ctx.restore();
+      // clash burst
+      Bridge.sfx(ctx, 'CLANG!', w * 0.5, h * 0.34, Math.min(34, w * 0.05), -0.1, '#ffdd22');
+      drawModeFit(ctx, 'sw', 'BIRD_SW_RED_NORMAL', w * 0.34, cy + h * 0.1, h * 0.3, 0.15);
+      drawModeFit(ctx, 'sw', 'BIRD_SW_BLACK_NORMAL', w * 0.68, cy + h * 0.1, h * 0.3, -0.15);
+      for (let i = 0; i < 10; i++) { const a = i * 0.63 + t * 2; ctx.strokeStyle = '#ffe14a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(w * 0.5 + Math.cos(a) * 26, h * 0.34 + Math.sin(a) * 26); ctx.lineTo(w * 0.5 + Math.cos(a) * (44 + Math.sin(t * 20 + i) * 10), h * 0.34 + Math.sin(a) * (44 + Math.cos(t * 20 + i) * 10)); ctx.stroke(); }
+    },
+    sw2Choose(ctx, w, h, t) {
+      const gy = h * 0.8;
+      // split blue / red cosmic background
+      const lg = ctx.createLinearGradient(0, 0, w * 0.5, 0); lg.addColorStop(0, '#0c2a6a'); lg.addColorStop(1, '#1b4aa8');
+      ctx.fillStyle = lg; ctx.fillRect(0, 0, w * 0.5, h);
+      const rg = ctx.createLinearGradient(w * 0.5, 0, w, 0); rg.addColorStop(0, '#5a0f14'); rg.addColorStop(1, '#1a0508');
+      ctx.fillStyle = rg; ctx.fillRect(w * 0.5, 0, w * 0.5, h);
+      Bridge.stars(ctx, w, h, t, 50, 23);
+      // diagonal divider
+      ctx.strokeStyle = '#ffe14a'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(w * 0.5, 0); ctx.lineTo(w * 0.5, h); ctx.stroke();
+      ctx.fillStyle = '#1a1a2a'; ctx.fillRect(0, gy, w, h - gy);
+      drawModeFit(ctx, 'sw2', 'BIRD_SW_QUI_GON_NORMAL', w * 0.2, gy - h * 0.16 + Math.sin(t * 3) * 4, h * 0.3);
+      drawModeFit(ctx, 'sw2', 'BIRD_SW_YODA_NORMAL', w * 0.36, gy - h * 0.12, h * 0.24);
+      drawModeFit(ctx, 'sw2', 'BIRD_SW_DARTH_MAUL_NORMAL', w * 0.78, gy - h * 0.17 + Math.cos(t * 3) * 4, h * 0.32);
+      drawModeFit(ctx, 'sw2', 'TARGET_BATTLEDROID', w * 0.62, gy - h * 0.1, h * 0.18);
+    },
+    sw2Light(ctx, w, h, t) {
+      const gy = h * 0.76;
+      Bridge.sky(ctx, w, h, '#7ad0ff', '#dff6ff');
+      Bridge.cloud(ctx, w * 0.22 + Math.sin(t * 0.35) * 12, h * 0.2, 1.0);
+      // green plains + waterfall
+      Bridge.hills(ctx, w, h, gy, ['#6fd45a', '#3aa83a'], t, 0);
+      ctx.fillStyle = '#3aa83a'; ctx.fillRect(0, gy, w, h - gy);
+      ctx.fillStyle = '#dff6ff'; ctx.fillRect(w * 0.7, gy - h * 0.3, w * 0.05, h * 0.3);
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(w * 0.69, gy - h * 0.04, w * 0.07, 8);
+      // water
+      ctx.fillStyle = '#2a9dc4'; ctx.fillRect(w * 0.56, gy - 4, w * 0.3, 14);
+      drawModeFit(ctx, 'sw2', 'BIRD_SW_QUI_GON_NORMAL', w * 0.24, gy - h * 0.16 + Math.sin(t * 3) * 4, h * 0.3);
+      drawModeFit(ctx, 'sw2', 'BIRD_SW_OBI_WAN_NORMAL', w * 0.42, gy - h * 0.14, h * 0.26);
+      drawModeFit(ctx, 'sw2', 'BIRD_SW_YODA_NORMAL', w * 0.58, gy - h * 0.13, h * 0.24);
+      drawModeFit(ctx, 'sw2', 'BIRD_SW_PADME_NORMAL', w * 0.74, gy - h * 0.14, h * 0.24);
+      // blue saber glows
+      ctx.save(); ctx.strokeStyle = 'rgba(110,215,255,0.65)'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(w * 0.31, gy - h * 0.2); ctx.lineTo(w * 0.4, gy - h * 0.36); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(w * 0.64, gy - h * 0.18); ctx.lineTo(w * 0.7, gy - h * 0.32); ctx.stroke(); ctx.restore();
+      drawModeFit(ctx, 'sw2', 'TARGET_BATTLEDROID', w * 0.88, gy - h * 0.08, h * 0.16);
+    },
+    sw2Dark(ctx, w, h, t) {
+      const gy = h * 0.8;
+      Bridge.sky(ctx, w, h, '#1a0608', '#5a1014');
+      Bridge.stars(ctx, w, h, t, 40, 29);
+      // lightning
+      const flash = 0.5 + 0.5 * Math.sin(t * 9);
+      ctx.strokeStyle = `rgba(190,220,255,${0.35 + flash * 0.6})`; ctx.lineWidth = 5; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(w * 0.76, 0); ctx.lineTo(w * 0.69, h * 0.2); ctx.lineTo(w * 0.78, h * 0.22); ctx.lineTo(w * 0.68, h * 0.46); ctx.stroke();
+      ctx.fillStyle = '#241018'; ctx.fillRect(0, gy, w, h - gy);
+      drawModeFit(ctx, 'sw2', 'BIRD_SW_DARTH_MAUL_NORMAL', w * 0.3, gy - h * 0.18 + Math.sin(t * 3) * 4, h * 0.34);
+      drawModeFit(ctx, 'sw2', 'PIG_SW_STORMTROOPER_NORMAL', w * 0.46, gy - h * 0.12, h * 0.24);
+      drawModeFit(ctx, 'sw2', 'TARGET_BATTLEDROID', w * 0.6, gy - h * 0.11, h * 0.2);
+      drawModeFit(ctx, 'sw2', 'BIRD_SW_JAR_JAR_NORMAL', w * 0.84, gy - h * 0.12, h * 0.22);
+      // red saber glow
+      ctx.save(); ctx.strokeStyle = 'rgba(255,60,50,0.7)'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(w * 0.36, gy - h * 0.22); ctx.lineTo(w * 0.14, gy - h * 0.4); ctx.stroke(); ctx.restore();
+    },
+    sw2Clash(ctx, w, h, t) {
+      const gy = h * 0.84;
+      Bridge.sky(ctx, w, h, '#12082a', '#3a1a5a');
+      Bridge.stars(ctx, w, h, t, 50, 31);
+      ctx.fillStyle = '#1a1428'; ctx.fillRect(0, gy, w, h - gy);
+      // energy beams clashing in the middle
+      ctx.save(); ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(90,190,255,0.8)'; ctx.lineWidth = 22; ctx.beginPath(); ctx.moveTo(w * 0.14, gy - h * 0.2); ctx.lineTo(w * 0.48, h * 0.44); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,80,60,0.8)'; ctx.lineWidth = 22; ctx.beginPath(); ctx.moveTo(w * 0.86, gy - h * 0.2); ctx.lineTo(w * 0.52, h * 0.44); ctx.stroke();
+      ctx.restore();
+      Bridge.star(ctx, w * 0.5, h * 0.44, 40 + Math.sin(t * 8) * 8, '#fff3a0');
+      drawModeFit(ctx, 'sw2', 'BIRD_SW_QUI_GON_NORMAL', w * 0.16, gy - h * 0.16, h * 0.28);
+      drawModeFit(ctx, 'sw2', 'BIRD_SW_YODA_NORMAL', w * 0.32, gy - h * 0.13, h * 0.24);
+      drawModeFit(ctx, 'sw2', 'BIRD_SW_DARTH_MAUL_NORMAL', w * 0.84, gy - h * 0.17, h * 0.3);
+      drawModeFit(ctx, 'sw2', 'TARGET_BATTLEDROID', w * 0.68, gy - h * 0.11, h * 0.2);
+    },
+    allStars(ctx, w, h, t) {
+      const gy = h * 0.8;
+      Bridge.sky(ctx, w, h, '#ff9a3a', '#ffe27a');
+      ctx.fillStyle = '#ffe66a'; ctx.strokeStyle = '#141414'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(w * 0.5, h * 0.36, h * 0.14, 0, 6.2832); ctx.fill(); ctx.stroke();
+      // rays
+      ctx.save(); ctx.translate(w * 0.5, h * 0.36);
+      for (let i = 0; i < 16; i++) { ctx.rotate(Math.PI / 8); ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.22)' : 'rgba(255,200,80,0.25)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(h, -18); ctx.lineTo(h, 18); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+      Bridge.hills(ctx, w, h, gy, ['#6fd45a', '#3aa83a'], t, 0);
+      ctx.fillStyle = '#3aa83a'; ctx.fillRect(0, gy, w, h - gy);
+      // casts from all five games
+      const cast = [['rio', 'R2_BIRD_RED_NORMAL', 0.1, 0.2], ['seasons', 'BLOOM_RED_NORMAL', 0.21, 0.16], ['classic', 'BIRD_RED', 0.32, 0.19],
+        ['space', 'BIRD_SPACE_RED_FLY_1', 0.43, 0.18], ['sw', 'BIRD_SW_RED_NORMAL', 0.54, 0.2], ['sw2', 'BIRD_SW_YODA_NORMAL', 0.65, 0.17],
+        ['rio', 'R2_BIRD_YELLOW_NORMAL', 0.76, 0.16], ['sw2', 'BIRD_SW_DARTH_MAUL_NORMAL', 0.88, 0.19]];
+      for (let i = 0; i < cast.length; i++) {
+        const [mode, sn, xf, hf] = cast[i];
+        drawModeFit(ctx, mode, sn, w * xf, gy - h * hf * 0.42 + Math.sin(t * 3 + i) * 4, h * hf);
+      }
+      for (let i = 0; i < 5; i++) Bridge.star(ctx, w * (0.14 + i * 0.18), h * 0.16 + Math.sin(t * 2 + i) * 5, 12 + (i % 2) * 4, '#ffe14a');
+      drawModeFit(ctx, 'classic', 'PIGLETTE_SMALL_01', w * 0.94, gy - h * 0.08, h * 0.13);
+    },
+    allUniverse(ctx, w, h, t) {
+      Bridge.sky(ctx, w, h, '#0a0e30', '#2a2a7a');
+      Bridge.stars(ctx, w, h, t, 90, 37);
+      Bridge.planet(ctx, w * 0.14, h * 0.26, h * 0.16, '#ffd58a', '#e07a2a', '#ffe9b0');
+      Bridge.planet(ctx, w * 0.87, h * 0.24, h * 0.13, '#a8ffd0', '#1f8a6a', null);
+      Bridge.planet(ctx, w * 0.76, h * 0.78, h * 0.2, '#c7a8ff', '#5a2fb0', null);
+      Bridge.planet(ctx, w * 0.22, h * 0.8, h * 0.15, '#ffb3a0', '#c0301c', null);
+      Bridge.egg(ctx, w * 0.5, h * 0.56, 2.2, Math.sin(t * 1.5) * 0.08);
+      ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      const bob = Math.sin(t * 2) * 4;
+      ctx.font = '900 ' + Math.round(h * 0.12) + 'px "Arial Black", Impact, sans-serif';
+      ctx.lineWidth = 12; ctx.strokeStyle = '#141414'; ctx.strokeText('5 GAMES', w * 0.5, h * 0.2 + bob);
+      ctx.fillStyle = '#ffe14a'; ctx.fillText('5 GAMES', w * 0.5, h * 0.2 + bob);
+      ctx.font = '900 ' + Math.round(h * 0.075) + 'px "Arial Black", Impact, sans-serif';
+      ctx.lineWidth = 9; ctx.strokeStyle = '#141414'; ctx.strokeText('ONE FLOCK!', w * 0.5, h * 0.33 + bob);
+      ctx.fillStyle = '#ff6a4a'; ctx.fillText('ONE FLOCK!', w * 0.5, h * 0.33 + bob);
+      ctx.restore();
+    },
+    finaleEgg2(ctx, w, h, t) {
+      const gy = h * 0.82;
+      Bridge.sky(ctx, w, h, '#161a45', '#3a3f8a');
+      Bridge.stars(ctx, w, h, t, 60, 41);
+      Bridge.hills(ctx, w, h, gy, ['#234a2e', '#2f6136'], t, 0);
+      ctx.fillStyle = '#1e3f26'; ctx.fillRect(0, gy, w, h - gy);
+      // glowing nest + golden egg
+      const glow = 0.6 + 0.4 * Math.sin(t * 3);
+      const gr = ctx.createRadialGradient(w * 0.5, gy - h * 0.16, 6, w * 0.5, gy - h * 0.16, h * 0.3);
+      gr.addColorStop(0, `rgba(255,235,130,${0.75 * glow})`); gr.addColorStop(1, 'rgba(255,235,130,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(w * 0.5, gy - h * 0.16, h * 0.3, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = '#6b3f1a'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+      for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(w * 0.5, gy - h * 0.04, w * 0.13 - i * 6, h * 0.055, 0, 0.1 + i * 0.2, Math.PI - 0.1 - i * 0.2); ctx.stroke(); }
+      Bridge.egg(ctx, w * 0.5, gy - h * 0.15, h * 0.075, Math.sin(t * 1.6) * 0.1);
+      // audience silhouettes
+      for (let i = 0; i < 7; i++) {
+        const bx = w * (0.1 + i * 0.13);
+        drawModeFit(ctx, i % 2 ? 'sw' : 'rio', i % 2 ? 'BIRD_SW_RED_NORMAL' : 'R2_BIRD_RED_NORMAL', bx, gy - h * 0.08, h * 0.13, 0, 0.9);
+      }
+      drawModeFit(ctx, 'classic', 'PIGLETTE_SMALL_01', w * 0.9, gy - h * 0.06, h * 0.12, 0, 0.9);
+    }
+  };
+  const _origBridgeScene = Bridge.scene;
+  Bridge.scene = function (ctx, scene, w, h, t) {
+    if (EXTRA_SCENES[scene]) { EXTRA_SCENES[scene](ctx, w, h, t); return; }
+    return _origBridgeScene.call(Bridge, ctx, scene, w, h, t);
+  };
   window.BridgeComics = Bridge;
 })();

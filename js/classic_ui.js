@@ -3121,4 +3121,1037 @@
     this._classicPill(ctx, W - 92, 36, 132, 40, '跳过教学 ▶', () => { Sound.sfx('menu_back', 0.3); this._daveSkip(); }, { bg: 'rgba(44,26,10,0.82)', bgHover: 'rgba(90,55,22,0.95)', fg: '#ffe9b8', border: 'rgba(255,225,160,0.65)', fontSize: 16 });
   };
 
+  /* =====================================================================================
+     REV6 — official Angry Birds Rio 2.2.0 / Angry Birds Star Wars / Star Wars II integration
+     (datasets: window.RIO_DATA / SW_DATA / SW2_DATA; welcome slides, episode & level select,
+     story chapters and American comic-book bridges are wired below). */
+  const VER_INFO = {
+    rio: {
+      name: 'Angry Birds Rio', short: 'RIO', tag: 'RIO 2.2.0', data: 'RIO_DATA', save: 'ab_rio_pc_web_save_v1',
+      c1: '#ffd84a', c2: '#e8841a', accent: '#ff8a2a',
+      cast: [['R2_RedBird', 0.13, 118], ['R2_YellowBird', 0.23, 98], ['R2_SmallBlueBird', 0.32, 80], ['R2_BlackBird', 0.41, 112],
+             ['R2_WhiteBird', 0.5, 122], ['R2_BoomerangBird', 0.6, 104], ['R2_GlobeBird', 0.69, 94], ['R2_PinkBird', 0.78, 88]]
+    },
+    sw: {
+      name: 'Angry Birds Star Wars', short: 'STAR WARS', tag: 'STAR WARS', data: 'SW_DATA', save: 'ab_sw_pc_web_save_v1',
+      c1: '#ffe066', c2: '#2aa4d8', accent: '#ffd23a',
+      cast: [['RedBird_3', 0.14, 124], ['LaserBird_2', 0.24, 106], ['SmallBlueBird_3', 0.33, 78], ['PinkBird_2', 0.42, 118],
+             ['RedBigBird_2', 0.52, 138], ['BlackBird_3', 0.62, 116], ['Lando_1', 0.71, 108], ['BirdR2D2_1', 0.8, 96]]
+    },
+    sw2: {
+      name: 'Angry Birds Star Wars II', short: 'STAR WARS II', tag: 'STAR WARS II', data: 'SW2_DATA', save: 'ab_sw2_pc_web_save_v1',
+      c1: '#ffe066', c2: '#d83a2a', accent: '#ff5a3a',
+      cast: [['BirdQuiGon', 0.13, 122], ['BirdObiWan', 0.23, 112], ['BirdYoda', 0.32, 90], ['BirdPadme', 0.41, 96],
+             ['BirdAnakinEp1', 0.5, 108], ['BirdMaceWindu', 0.59, 116], ['BirdJarJar', 0.68, 114], ['PigDarthMaul', 0.79, 120]]
+    }
+  };
+  window.VER_INFO = VER_INFO;
+  App.prototype._isVerMode = function (mode) { return mode === 'rio' || mode === 'sw' || mode === 'sw2'; };
+  App.prototype._verData = function (mode) {
+    const info = VER_INFO[mode];
+    return (info && window[info.data]) || {};
+  };
+
+  /* ---------------- dataset switching / meta / saves */
+  const _vOrigSetDataset = App.prototype._setDataset;
+  App.prototype._setDataset = function (mode) {
+    if (!this._isVerMode(mode)) return _vOrigSetDataset.call(this, mode);
+    const changed = (this.dataset !== mode);
+    this.dataset = mode;
+    const d = this._verData(mode) || {};
+    window.ACTIVE_CD = d;
+    Bank.setMode(mode);
+    Sound.setIndex(d.audio || {});
+    return changed;
+  };
+  App.prototype._kindOfLevel = function (key) {
+    if (window.RIO_DATA && window.RIO_DATA.levels && window.RIO_DATA.levels[key]) return 'rio';
+    if (window.SW_DATA && window.SW_DATA.levels && window.SW_DATA.levels[key]) return 'sw';
+    if (window.SW2_DATA && window.SW2_DATA.levels && window.SW2_DATA.levels[key]) return 'sw2';
+    if (window.SEASONS_DATA && window.SEASONS_DATA.levels && window.SEASONS_DATA.levels[key]) return 'seasons';
+    return 'classic';
+  };
+  const _vOrigBuildMeta = App.prototype._buildMeta;
+  App.prototype._buildMeta = function (kind) {
+    if (!this._isVerMode(kind)) return _vOrigBuildMeta.call(this, kind);
+    this._metaCache = this._metaCache || {};
+    if (this._metaCache[kind]) return this._metaCache[kind];
+    const data = this._verData(kind) || {};
+    const tag = VER_INFO[kind].short.replace(/\s+/g, '');
+    const map = {};
+    for (const ch of (data.chapters || [])) {
+      for (let pi = 0; pi < ch.pages.length; pi++) {
+        const pg = ch.pages[pi];
+        pg.levels.forEach((lv, idx) => {
+          map[lv.key] = {
+            kind: kind, chapter: ch, page: pg, pageIdx: pi, idx: idx, total: pg.levels.length,
+            intro: '', clear: '', label: tag + '-' + (ch.ep || 0) + '-' + (pi + 1) + '-' + (idx + 1)
+          };
+        });
+      }
+    }
+    this._metaCache[kind] = map;
+    return map;
+  };
+  const _vOrigClassicLevelMeta = App.prototype.classicLevelMeta;
+  App.prototype.classicLevelMeta = function (key) {
+    const kind = this._kindOfLevel(key);
+    if (!this._isVerMode(kind)) return _vOrigClassicLevelMeta.call(this, key);
+    const map = this._buildMeta(kind);
+    const m = map[key];
+    if (!m) return { kind: kind, label: key };
+    const ch = m.chapter;
+    let nextKey = null;
+    if (m.idx + 1 < m.page.levels.length) nextKey = m.page.levels[m.idx + 1].key;
+    else if (m.pageIdx + 1 < ch.pages.length) nextKey = ch.pages[m.pageIdx + 1].levels[0].key;
+    else {
+      const list = this._verData(kind).chapters || [];
+      const ci = list.indexOf(ch);
+      if (ci >= 0 && ci + 1 < list.length) nextKey = list[ci + 1].pages[0].levels[0].key;
+    }
+    return { kind: kind, chapter: ch, page: m.page, pageIdx: m.pageIdx, idx: m.idx, total: m.page.levels.length, intro: '', clear: '', label: m.label, nextKey: nextKey };
+  };
+  const _vOrigVersionLevels = App.prototype._versionLevels;
+  App.prototype._versionLevels = function (kind) {
+    if (this._isVerMode(kind)) return (this._verData(kind) || {}).levels || {};
+    return _vOrigVersionLevels ? _vOrigVersionLevels.call(this, kind) : {};
+  };
+  App.prototype._verSave = function (mode) {
+    this.verSaves = this.verSaves || {};
+    if (!this.verSaves[mode]) this.verSaves[mode] = this._loadSave(VER_INFO[mode].save);
+    return this.verSaves[mode];
+  };
+  App.prototype._saveVer = function (mode) {
+    try { localStorage.setItem(VER_INFO[mode].save, JSON.stringify(this._verSave(mode))); } catch (e) {}
+  };
+  const _vOrigRecordResult = App.prototype.recordClassicResult;
+  App.prototype.recordClassicResult = function (key, score, stars) {
+    const kind = this._kindOfLevel(key);
+    if (this._isVerMode(kind)) {
+      const save = this._verSave(kind);
+      const rec = save[key] || { stars: 0, score: 0 };
+      rec.stars = Math.max(rec.stars || 0, stars);
+      rec.score = Math.max(rec.score || 0, score);
+      save[key] = rec;
+      this._saveVer(kind);
+      return;
+    }
+    return _vOrigRecordResult.call(this, key, score, stars);
+  };
+  App.prototype._verStars = function (mode) {
+    const data = this._verData(mode) || {}, save = this._verSave(mode) || {};
+    let s = 0;
+    for (const ch of (data.chapters || [])) for (const k of (ch.levels || [])) { const r = save[k]; if (r) s += r.stars || 0; }
+    return s;
+  };
+  App.prototype._verChapterStars = function (mode, ch) {
+    const save = this._verSave(mode) || {};
+    let s = 0;
+    for (const k of ((ch && ch.levels) || [])) { const r = save[k]; if (r) s += r.stars || 0; }
+    return s;
+  };
+
+  /* ---------------- navigation */
+  const _vOrigStartLevel = App.prototype.startClassicLevel;
+  App.prototype.startClassicLevel = function (key, opts) {
+    const kind = this._kindOfLevel(key);
+    if (this._isVerMode(kind)) {
+      if (!(opts && opts.hybrid)) this._hybridTrial = null;
+      this._setDataset(kind);
+      Sound.stopMusic();
+      this._startClassicGame(key, kind);
+      return;
+    }
+    return _vOrigStartLevel.call(this, key, opts);
+  };
+  App.prototype.backToClassicEpisodes = function (kind) {
+    if (this._isVerMode(kind)) { this._openVerEpisodes(kind); return; }
+    if (kind === 'seasons') this._openSeasonsEpisodes(); else this._openClassicEpisodes();
+  };
+  const _vOrigBackToLevels = App.prototype.backToClassicLevels;
+  App.prototype.backToClassicLevels = function () {
+    const meta = (this.game && this.game.key) ? this.classicLevelMeta(this.game.key) : null;
+    if (meta && this._isVerMode(meta.kind)) {
+      const kind = meta.kind, ch = meta.chapter, pi = meta.pageIdx;
+      this.game = null; this.storyFlow = false;
+      if (ch) this._openVerLevels(kind, ch.id, pi); else this._openVerEpisodes(kind);
+      return;
+    }
+    return _vOrigBackToLevels.call(this);
+  };
+
+  /* ---------------- menu music / themes */
+  App.prototype._verMenuTheme = function (mode) {
+    const data = this._verData(mode) || {};
+    const th = data.themes || {};
+    if (mode === 'rio') {
+      const c = (data.chapters || [])[0]; const pg = c && c.pages[0];
+      return (pg && pg.theme && th[pg.theme]) ? pg.theme : (th.theme2 ? 'theme2' : Object.keys(th)[0]);
+    }
+    if (mode === 'sw') return th.theme_bespin_clouds_1 ? 'theme_bespin_clouds_1' : Object.keys(th)[0];
+    return th.theme_menu_episode_selection ? 'theme_menu_episode_selection' : Object.keys(th)[0];
+  };
+  App.prototype._verMusic = function (mode, themeName) {
+    const data = this._verData(mode) || {};
+    const th = (data.themes || {})[themeName] || {};
+    if (th.music) return th.music;
+    if (mode === 'rio') return 'ab rio ambience warehouse';
+    if (mode === 'sw') return 'ambience_tatooine';
+    return 'ambience_coruscant_01';
+  };
+  App.prototype._verBackdrop = function (ctx, mode, themeName, t, speed, gp) {
+    this._setDataset(mode);
+    return this._drawClassicBackdropMenu(ctx, themeName, t, speed === undefined ? 0.9 : speed, gp === undefined ? 0.9 : gp);
+  };
+  App.prototype._preloadVersions = function () {
+    if (this._verPreload) return this._verPreload;
+    const list = ['rio', 'sw', 'sw2'].filter(m => window[VER_INFO[m].data] && !Bank.loadedModes[m]);
+    const step = (i) => i >= list.length ? Promise.resolve() : Bank.loadMode(list[i]).then(() => step(i + 1));
+    this._verPreload = step(0).catch(() => {});
+    return this._verPreload;
+  };
+  App.prototype._openVerEpisodes = function (mode) {
+    mode = this._isVerMode(mode) ? mode : 'rio';
+    this._setDataset(mode);
+    this.storyFlow = false;
+    this.screen = 'v_episodes'; this.game = null; this.menuPanel = null; this.quitConfirm = false;
+    this.verMode = mode;
+    const cnt = ((this._verData(mode).chapters || []).length);
+    const pages = Math.max(1, Math.ceil(cnt / 10));
+    if (this.verEpPage === undefined || this.verEpPageMode !== mode) { this.verEpPage = 0; this.verEpPageMode = mode; }
+    this.verEpPage = clamp(this.verEpPage || 0, 0, pages - 1);
+    this._fadeIn();
+    this._preloadVersions();
+    try { Sound.playMusic(this._verMusic(mode, this._verMenuTheme(mode))); } catch (e) {}
+  };
+  App.prototype._openVerLevels = function (mode, chId, pageIdx, fromStory) {
+    mode = this._isVerMode(mode) ? mode : 'rio';
+    this._setDataset(mode);
+    this.game = null; this.screen = 'v_levels'; this.verMode = mode;
+    if (typeof fromStory === 'boolean') this.storyFlow = fromStory;
+    const chs = this._verData(mode).chapters || [];
+    const ch = chs.find(c => c.id === chId) || chs[0];
+    if (!ch) { this._openVerEpisodes(mode); return; }
+    this.verChapter = ch.id;
+    this.verPage = clamp(pageIdx || 0, 0, ch.pages.length - 1);
+    this._fadeIn();
+    this._preloadVersions();
+    try { Sound.playMusic(this._verMusic(mode, ch.pages[this.verPage].theme || ch.themeKey)); } catch (e) {}
+  };
+  App.prototype._flipVerEpisodes = function (dir) {
+    const mode = this.verMode || 'rio';
+    const chs = this._verData(mode).chapters || [];
+    const pages = Math.max(1, Math.ceil(chs.length / 10));
+    const np = clamp((this.verEpPage || 0) + dir, 0, pages - 1);
+    if (np !== this.verEpPage) { this.verEpPage = np; Sound.sfx('menu_select', 0.25); }
+  };
+  App.prototype._flipVerLevels = function (dir) {
+    const mode = this.verMode || 'rio';
+    const chs = this._verData(mode).chapters || [];
+    const ch = chs.find(c => c.id === this.verChapter) || chs[0];
+    if (!ch) return;
+    const pi = clamp(this.verPage || 0, 0, ch.pages.length - 1), ni = pi + dir, ci = chs.indexOf(ch);
+    Sound.sfx('menu_select', 0.22);
+    if (ni < 0) { if (ci > 0) { const pv = chs[ci - 1]; this._openVerLevels(mode, pv.id, pv.pages.length - 1); } return; }
+    if (ni >= ch.pages.length) { if (ci + 1 < chs.length) this._openVerLevels(mode, chs[ci + 1].id, 0); return; }
+    this._openVerLevels(mode, ch.id, ni);
+  };
+
+  /* ---------------- character art helpers */
+  App.prototype._verDefSprite = function (mode, defName) {
+    const data = this._verData(mode) || {};
+    const b = (data.blocks || {})[defName];
+    if (!b) return null;
+    for (const k of ['sprite', 'spriteFlying', 'spriteBlink']) if (b[k]) return b[k];
+    return null;
+  };
+  App.prototype._verPigSprite = function (mode) {
+    const data = this._verData(mode) || {};
+    const blocks = data.blocks || {};
+    const prefer = {
+      rio: ['MONKEY', 'R2_BLOCK_CAGE_1', 'NIGEL_CAGE'],
+      sw: ['PIG_SMALL', 'PIG_MEDIUM', 'PIG_LARGE'],
+      sw2: ['LEVELGOAL_PIG_BATTLEDROID', 'LEVELGOAL_PIG_TUSKENRAIDER', 'LEVELGOAL_PIG_DROIDEKA']
+    }[mode] || [];
+    for (const p of prefer) {
+      for (const k in blocks) {
+        const b = blocks[k];
+        if (b.group !== 'levelGoals' || !b.sprite) continue;
+        if (k === p || (p === 'MONKEY' && /MONKEY/i.test(k + ' ' + b.sprite)) || k.indexOf(p) === 0) return b.sprite;
+      }
+    }
+    for (const k in blocks) {
+      const b = blocks[k];
+      if (b.group === 'levelGoals' && b.sprite && /PIG|THEED|GUARD|CAGE/i.test(k + ' ' + b.sprite)) return b.sprite;
+    }
+    return null;
+  };
+  App.prototype._verChapterIcon = function (mode, ch, idx) {
+    const info = VER_INFO[mode];
+    // prefer the first controllable bird actually placed in the chapter, else rotate through the cast list
+    const data = this._verData(mode) || {};
+    const cache = this._verIconCache = this._verIconCache || {};
+    const ck = mode + '|' + ch.id;
+    if (cache[ck] !== undefined) return cache[ck];
+    let out = null;
+    // collect controllable birds used across the chapter (rotates by chapter index for visual variety)
+    const seen = [], seenSet = {};
+    for (const pg of (ch.pages || [])) {
+      for (const lvl of (pg.levels || [])) {
+        const lv2 = (data.levels || {})[lvl.key];
+        if (!lv2) continue;
+        for (const wn in (lv2.world || {})) {
+          const d = (data.blocks || {})[lv2.world[wn].d];
+          if (d && d.group === 'birds' && d.controllable && d.sprite && !seenSet[d.sprite]) {
+            seenSet[d.sprite] = 1; seen.push(d.sprite);
+          }
+        }
+        if (seen.length >= 4) break;
+      }
+      if (seen.length >= 4) break;
+    }
+    if (seen.length) out = seen[idx % seen.length];
+    if (!out) {
+      const cast = info.cast || [];
+      for (let i = 0; i < cast.length; i++) {
+        const nm = cast[(idx + i) % cast.length][0];
+        const s = this._verDefSprite(mode, nm);
+        if (s) { out = s; break; }
+      }
+    }
+    cache[ck] = out;
+    return out;
+  };
+  App.prototype._drawVerSpriteFit = function (ctx, name, cx, cy, maxH, bob, rot, alpha) {
+    if (!name) return false;
+    const r = Bank.getSprite(name);
+    if (!r) return false;
+    const k = Math.min(maxH / r.h, maxH / r.w * 1.35);
+    ctx.save();
+    if (alpha !== undefined) ctx.globalAlpha *= alpha;
+    ctx.translate(cx, cy + (bob || 0));
+    if (rot) ctx.rotate(rot);
+    ctx.drawImage(r.canvas, -r.w * k / 2, -r.h * k / 2, r.w * k, r.h * k);
+    ctx.restore();
+    return true;
+  };
+
+  /* ---------------- loading card for the extra versions */
+  App.prototype._drawVerLoading = function (ctx, mode, asSlide) {
+    const info = VER_INFO[mode];
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#101828'); g.addColorStop(1, '#1b2c46');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '900 46px "Arial Black", "Microsoft YaHei", sans-serif';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.strokeText(info.name.toUpperCase(), W / 2, H / 2 - 44);
+    ctx.fillStyle = '#ffe9b8'; ctx.fillText(info.name.toUpperCase(), W / 2, H / 2 - 44);
+    ctx.font = 'bold 22px "Microsoft YaHei", Arial, sans-serif'; ctx.fillStyle = '#bfe0ff';
+    ctx.fillText('LOADING OFFICIAL ART… ' + info.tag, W / 2, H / 2 + 16);
+    const bw = 440, bx = W / 2 - bw / 2, by = H / 2 + 62;
+    rrectFill(ctx, bx, by, bw, 14, 7, 'rgba(255,255,255,0.16)', null, 0);
+    const k = (Math.sin(this.time * 3) + 1) / 2;
+    rrectFill(ctx, bx + (bw * 0.72) * k, by, bw * 0.28, 14, 7, '#ffd23a', null, 0);
+    ctx.restore();
+    if (!asSlide) this._classicRoundButton(ctx, 'LS_BACK_BUTTON', 54, H - 48, 64, () => { Sound.sfx('menu_back', 0.3); this.showMenu(); });
+  };
+
+  /* ---------------- welcome slides for Rio / Star Wars / Star Wars II */
+  const _vOrigDrawWelcomeSlide = App.prototype._drawWelcomeSlide;
+  App.prototype._drawWelcomeSlide = function (ctx, phase) {
+    if (this._isVerMode(phase)) { this._drawWelcomeVer(ctx, phase); return; }
+    return _vOrigDrawWelcomeSlide.call(this, ctx, phase);
+  };
+  App.prototype._drawVerTitle = function (ctx, mode, t) {
+    const info = VER_INFO[mode];
+    if (mode === 'rio') {
+      const logo = Bank.getSprite('MAIN_LOGO');
+      if (logo) {
+        const lw = 600, lh = lw * logo.h / logo.w;
+        ctx.drawImage(logo.canvas, W / 2 - lw / 2, 18 + Math.sin(t * 1.1) * 4, lw, lh);
+        return lh + 20;
+      }
+    } else if (mode === 'sw') {
+      const logo = Bank.getSprite('MAIN_MENU_LOGO');
+      if (logo) {
+        const lw = 620, lh = lw * logo.h / logo.w;
+        ctx.drawImage(logo.canvas, W / 2 - lw / 2, 16 + Math.sin(t * 1.1) * 4, lw, lh);
+        return lh + 20;
+      }
+    }
+    // stylised title (Star Wars II + fallbacks)
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const bob = Math.sin(t * 1.1) * 3;
+    const big = mode === 'sw2' ? 'STAR WARS II' : (mode === 'sw' ? 'STAR WARS' : 'RIO');
+    ctx.font = '900 34px "Arial Black", Impact, sans-serif';
+    ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(10,10,20,0.85)';
+    ctx.strokeText('ANGRY BIRDS', W / 2, 46 + bob);
+    ctx.fillStyle = '#ffe45a'; ctx.fillText('ANGRY BIRDS', W / 2, 46 + bob);
+    ctx.font = '900 78px "Arial Black", Impact, sans-serif';
+    ctx.lineWidth = 16; ctx.strokeStyle = 'rgba(8,8,16,0.92)';
+    ctx.strokeText(big, W / 2, 112 + bob);
+    ctx.lineWidth = 8; ctx.strokeStyle = '#ffcf3a';
+    ctx.strokeText(big, W / 2, 112 + bob);
+    ctx.fillStyle = mode === 'sw2' ? '#e02b20' : '#2a9df4';
+    ctx.fillText(big, W / 2, 112 + bob);
+    ctx.restore();
+    return 160;
+  };
+  App.prototype._drawWelcomeVer = function (ctx, mode) {
+    const t = this.time, info = VER_INFO[mode];
+    if (!Bank.loadedModes[mode]) { this._drawVerLoading(ctx, mode, true); return; }
+    const theme = this._verMenuTheme(mode);
+    const cam = this._drawClassicBackdropMenu(ctx, theme, t, 1, 0.86);
+    const gy = cam.groundScreenY;
+    let g = ctx.createLinearGradient(0, 0, 0, 200);
+    g.addColorStop(0, 'rgba(8,10,22,0.58)'); g.addColorStop(1, 'rgba(8,10,22,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 200);
+    g = ctx.createLinearGradient(0, H - 130, 0, H);
+    g.addColorStop(0, 'rgba(8,10,22,0)'); g.addColorStop(1, 'rgba(8,10,22,0.62)');
+    ctx.fillStyle = g; ctx.fillRect(0, H - 130, W, 130);
+    const th = this._drawVerTitle(ctx, mode, t);
+    // subtitle
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.font = '900 21px "Arial Black", "Microsoft YaHei", sans-serif';
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(8,10,22,0.85)';
+    const sub = info.name + ' ' + info.tag.replace(info.name.replace('Angry Birds ', '').toUpperCase(), '').trim() + ' · 官方原版';
+    const subTxt = info.name.toUpperCase() + ' · 官方原版';
+    ctx.strokeText(subTxt, W / 2, Math.max(172, th + 12));
+    ctx.fillStyle = '#ffe85a'; ctx.fillText(subTxt, W / 2, Math.max(172, th + 12));
+    ctx.restore();
+    // cast standing on the ground line
+    for (let i = 0; i < info.cast.length; i++) {
+      const [defName, xf, hgt] = info.cast[i];
+      const sp = this._verDefSprite(mode, defName);
+      if (!sp) continue;
+      const cx = W * xf, bob = Math.sin(t * 2.1 + i * 0.8) * 3;
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath(); ctx.ellipse(cx, gy + 4, hgt * 0.34, 9, 0, 0, 6.2832); ctx.fill();
+      ctx.restore();
+      this._drawVerSpriteFit(ctx, sp, cx, gy - hgt * 0.42 + bob, hgt, 0, 0, 1);
+    }
+    // pig target on the right
+    const pig = this._verPigSprite(mode);
+    if (pig) {
+      const px = W * 0.89, bobp = Math.sin(t * 2.4) * 3;
+      ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath(); ctx.ellipse(px, gy + 4, 34, 9, 0, 0, 6.2832); ctx.fill(); ctx.restore();
+      this._drawVerSpriteFit(ctx, pig, px, gy - 52 + bobp, 112, 0, 0, 1);
+    }
+    // clean PLAY button
+    this._drawCleanPlay(ctx, W / 2, H * 0.655, 280, 104, () => { Sound.sfx('menu_select', 0.35); this._openVerEpisodes(mode); }, info.c1, info.c2);
+    // footer
+    ctx.save();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.font = 'bold 15px "Microsoft YaHei", Arial, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.86)';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,14,30,0.6)';
+    const foot = info.name + ' (Original)  ★ ' + this._verStars(mode);
+    ctx.strokeText(foot, 22, H - 10); ctx.fillText(foot, 22, H - 10);
+    ctx.restore();
+  };
+
+  /* ---------------- welcome init / phase switching (extends the 3-slide carousel to 6 slides) */
+  App.prototype._initWelcome = function () {
+    this.dataset = 'space';
+    this.classicSave = this._loadSave(CLASSIC_SAVE_KEY);
+    this.seasonsSave = this._loadSave(SEASONS_SAVE_KEY);
+    this.verSaves = {};
+    this._bridgeComicsSeen = {};
+    this.storyPage = 0; this._lastStoryPage = 0;
+    const slides = ['classic', 'space', 'seasons'];
+    for (const m of ['rio', 'sw', 'sw2']) if (window[VER_INFO[m].data]) slides.push(m);
+    this.welcome = { slides: slides, idx: 0, phase: 'classic', prev: null, t: 0, fade: 1, interval: 6.5, auto: true };
+    this._activeWelcomePhase('classic');
+    setTimeout(() => { try { this._preloadVersions(); } catch (e) {} }, 900);
+  };
+  App.prototype._activeWelcomePhase = function (phase) {
+    if (this._isVerMode(phase)) {
+      this._setDataset(phase);
+      try { Sound.playMusic(this._verMusic(phase, this._verMenuTheme(phase))); } catch (e) {}
+      return;
+    }
+    this._setDataset(phase === 'classic' ? 'classic' : (phase === 'seasons' ? 'seasons' : 'space'));
+    if (phase !== 'seasons') window.ACTIVE_CD = window.CLASSIC_DATA;
+    try { this._welcomeMusic(phase); } catch (e) {}
+  };
+  App.prototype._drawWelcome = function (ctx) {
+    const w = this.welcome || { phase: 'classic', fade: 1, idx: 0, slides: ['classic'] };
+    const activate = (p) => {
+      if (this._isVerMode(p)) { this._setDataset(p); return; }
+      this._setDataset(p === 'seasons' ? 'seasons' : (p === 'classic' ? 'classic' : 'space'));
+      window.ACTIVE_CD = (p === 'seasons') ? SD : window.CLASSIC_DATA;
+    };
+    if (w.fade < 1 && w.prev && w.prev !== w.phase) {
+      const curDataset = this.dataset, curCD = window.ACTIVE_CD;
+      activate(w.prev);
+      const prevButtons = this.buttons; this.buttons = [];
+      this._drawWelcomeSlide(ctx, w.prev);
+      activate(w.phase);
+      this.buttons = [];
+      let buf = this._welcomeBuf;
+      if (!buf) { buf = this._welcomeBuf = document.createElement('canvas'); buf.width = W; buf.height = H; }
+      const bctx = buf.getContext('2d');
+      bctx.clearRect(0, 0, W, H);
+      bctx.save();
+      this._drawWelcomeSlide(bctx, w.phase);
+      bctx.restore();
+      const curButtons = this.buttons;
+      this.buttons = prevButtons;
+      ctx.save();
+      ctx.globalAlpha = clamp(w.fade, 0, 1);
+      ctx.drawImage(buf, 0, 0);
+      ctx.restore();
+      for (const b of curButtons) this.buttons.push(b);
+      if (this._isVerMode(curDataset)) { this._setDataset(curDataset); window.ACTIVE_CD = curCD; }
+      else { this._setDataset(curDataset); window.ACTIVE_CD = curCD; }
+    } else {
+      this._drawWelcomeSlide(ctx, w.phase);
+    }
+    this._drawWelcomeOverlay(ctx);
+  };
+
+  /* ---------------- episode / level select for the extra versions */
+  App.prototype._verBanner = function (ctx, text, sub) {
+    ctx.save();
+    ctx.font = '900 24px "Arial Black", "Microsoft YaHei", sans-serif';
+    let tw = ctx.measureText(text).width;
+    const w = Math.min(W - 400, Math.max(320, tw + 76));
+    rrectFill(ctx, 24, 18, w, 58, 16, 'rgba(6,6,14,0.45)', null, 0);
+    const bg = ctx.createLinearGradient(0, 14, 0, 72);
+    bg.addColorStop(0, 'rgba(46,32,58,0.95)'); bg.addColorStop(1, 'rgba(20,12,28,0.95)');
+    rrectFill(ctx, 20, 14, w, 58, 16, bg, '#f0c060', 3);
+    // auto-shrink title so it fits the ribbon
+    let fs = 24;
+    while (tw > w - 52 && fs > 15) { fs -= 1; ctx.font = '900 ' + fs + 'px "Arial Black", "Microsoft YaHei", sans-serif'; tw = ctx.measureText(text).width; }
+    ctx.fillStyle = '#fff3cf'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, 42, 44);
+    if (sub) {
+      ctx.textAlign = 'right'; ctx.font = '900 20px "Arial Black", "Microsoft YaHei", sans-serif';
+      ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(8,8,18,0.85)';
+      ctx.strokeText(sub, W - 28, 44);
+      ctx.fillStyle = '#ffe27a'; ctx.fillText(sub, W - 28, 44);
+    }
+    ctx.restore();
+  };
+  const VER_CARD_TINT = ['#2b6f8e', '#8a3a2a', '#3f7a3a', '#6a3a8a', '#b06a1c', '#2a5a9a'];
+  App.prototype._drawVerEpisodes = function (ctx) {
+    const mode = this.verMode || 'rio', info = VER_INFO[mode], data = this._verData(mode);
+    if (!Bank.loadedModes[mode]) { this._drawVerLoading(ctx, mode, false); return; }
+    const t = this.time;
+    const theme = this._verMenuTheme(mode);
+    this._drawClassicBackdropMenu(ctx, theme, t, 0.9, 0.9);
+    ctx.fillStyle = 'rgba(10,10,24,0.42)'; ctx.fillRect(0, 0, W, H);
+    this._drawVignette(ctx, 0.5, 0.62);
+    const chs = data.chapters || [];
+    const pages = Math.max(1, Math.ceil(chs.length / 10));
+    const page = clamp(this.verEpPage || 0, 0, pages - 1); this.verEpPage = page;
+    this._verBanner(ctx, info.name.toUpperCase() + ' · SELECT EPISODE', 'PAGE ' + (page + 1) + '/' + pages + ' · ★ ' + this._verStars(mode));
+    const cw = 214, chh = 252, gx = 16, gyGap = 14, cols = 5;
+    const x0 = (W - (cols * cw + (cols - 1) * gx)) / 2, y0 = 92;
+    for (let i = 0; i < 10; i++) {
+      const idx = page * 10 + i;
+      const ch = chs[idx];
+      if (!ch) break;
+      const col = i % cols, row = (i / cols) | 0;
+      const x = x0 + col * (cw + gx), y = y0 + row * (chh + gyGap) + Math.sin(t * 1.3 + i * 0.6) * 2.5;
+      const hov = this._mx >= x && this._mx <= x + cw && this._my >= y && this._my <= y + chh;
+      const rec = this._verChapterStars(mode, ch);
+      const total = (ch.levels || []).length * 3;
+      const chTheme = ch.pages[0] && ch.pages[0].theme ? ch.pages[0].theme : ch.themeKey;
+      ctx.save();
+      ctx.translate(x + cw / 2, y + chh / 2);
+      const k = hov ? 1.045 : 1; ctx.scale(k, k); ctx.translate(-cw / 2, -chh / 2);
+      rrectFill(ctx, 5, 7, cw, chh, 18, 'rgba(0,0,0,0.42)', null, 0);
+      // dark lacquer frame
+      rrectFill(ctx, 0, 0, cw, chh, 18, '#241a2c', hov ? '#ffe85a' : '#c9922a', hov ? 5 : 4);
+      // art window: miniature official theme backdrop rendered inside the card
+      const ax = 10, ay = 10, aw = cw - 20, ah = 128;
+      ctx.save();
+      rrect(ctx, ax, ay, aw, ah, 10); ctx.clip();
+      ctx.fillStyle = '#0b1020'; ctx.fillRect(ax, ay, aw, ah);
+      ctx.save();
+      ctx.translate(ax, ay); ctx.scale(aw / W, ah / H);
+      ClassicArt.drawBackdrop(ctx, chTheme, { camX: Math.sin(t * 0.26 + i) * 140, groundY: H * 0.84, zoom: H / 768, time: t });
+      ctx.restore();
+      // bottom shade inside art window
+      const sg = ctx.createLinearGradient(0, ay + ah * 0.55, 0, ay + ah);
+      sg.addColorStop(0, 'rgba(10,8,18,0)'); sg.addColorStop(1, 'rgba(10,8,18,0.55)');
+      ctx.fillStyle = sg; ctx.fillRect(ax, ay, aw, ah);
+      // chapter emblem (bird from the chapter)
+      const ic = this._verChapterIcon(mode, ch, idx);
+      if (ic) {
+        const bob = Math.sin(t * 2 + i * 0.7) * 2;
+        this._drawVerSpriteFit(ctx, ic, ax + aw - 50, ay + ah - 44 + bob, 104, 0, 0, 1);
+      }
+      ctx.restore();
+      // titles
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      let en = ch.en || ch.id;
+      let fs = 20;
+      ctx.font = '900 ' + fs + 'px "Arial Black", Impact, "Microsoft YaHei", sans-serif';
+      while (ctx.measureText(en).width > cw - 26 && fs > 12) { fs -= 1; ctx.font = '900 ' + fs + 'px "Arial Black", Impact, "Microsoft YaHei", sans-serif'; }
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(20,10,4,0.9)';
+      ctx.strokeText(en, cw / 2, 160);
+      ctx.fillStyle = hov ? '#ffe85a' : '#fff3cf'; ctx.fillText(en, cw / 2, 160);
+      ctx.font = 'bold 12px "Microsoft YaHei", Arial, sans-serif';
+      ctx.fillStyle = '#c9b490';
+      let sub = ch.sub || '';
+      if (ctx.measureText(sub).width > cw - 18) sub = sub.slice(0, 30) + '…';
+      ctx.fillText(sub, cw / 2, 182);
+      // progress bar
+      const pbw = cw - 44;
+      rrectFill(ctx, 22, 200, pbw, 10, 5, 'rgba(255,255,255,0.14)', null, 0);
+      if (rec > 0 && total > 0) rrectFill(ctx, 22, 200, Math.max(6, pbw * Math.min(1, rec / total)), 10, 5, '#ffc22e', null, 0);
+      ctx.font = '900 13px "Arial Black", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = '#ffe27a';
+      ctx.fillText('★ ' + rec + '/' + total + '  ·  ' + (ch.levels || []).length + ' LEVELS', cw / 2, 226);
+      ctx.restore();
+      this.buttons.push({ x: x, y: y, w: cw, h: chh, cb: () => { Sound.sfx('menu_select', 0.35); this._openVerLevels(mode, ch.id, 0); } });
+    }
+    if (pages > 1) {
+      const ny = H - 36;
+      this._classicRoundButton(ctx, 'BUTTON_ARROW_LEFT', W / 2 - 46, ny, 46, page > 0 ? () => { Sound.sfx('menu_select', 0.3); this.verEpPage = page - 1; } : null, { alpha: page > 0 ? 1 : 0.28, glyph: '◀' });
+      this._classicRoundButton(ctx, 'BUTTON_ARROW_LEFT', W / 2 + 46, ny, 46, page + 1 < pages ? () => { Sound.sfx('menu_select', 0.3); this.verEpPage = page + 1; } : null, { alpha: page + 1 < pages ? 1 : 0.28, glyph: '▶', flipX: true });
+      ctx.save();
+      for (let i = 0; i < pages; i++) {
+        ctx.beginPath(); ctx.arc(W / 2 + (i - (pages - 1) / 2) * 22, ny, 7, 0, 6.2832);
+        ctx.fillStyle = i === page ? '#ffe14a' : 'rgba(255,255,255,0.42)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(20,12,6,0.85)'; ctx.lineWidth = 2.5; ctx.stroke();
+      }
+      ctx.restore();
+    }
+    this._classicRoundButton(ctx, 'LS_BACK_BUTTON', 54, H - 48, 64, () => { Sound.sfx('menu_back', 0.3); this.showMenu(); });
+    this._codexStoryPills(ctx);
+  };
+  App.prototype._drawVerLevels = function (ctx) {
+    const mode = this.verMode || 'rio', info = VER_INFO[mode], data = this._verData(mode);
+    if (!Bank.loadedModes[mode]) { this._drawVerLoading(ctx, mode, false); return; }
+    const t = this.time;
+    const chs = data.chapters || [];
+    const ch = chs.find(c => c.id === this.verChapter) || chs[0];
+    if (!ch) { this._openVerEpisodes(mode); return; }
+    const pageIdx = clamp(this.verPage || 0, 0, ch.pages.length - 1);
+    this.verPage = pageIdx;
+    const pg = ch.pages[pageIdx];
+    const themeName = pg.theme || ch.themeKey || this._verMenuTheme(mode);
+    this._drawClassicBackdropMenu(ctx, themeName, t, 0.7, 0.9);
+    ctx.fillStyle = 'rgba(10,10,26,0.24)'; ctx.fillRect(0, 0, W, H);
+    this._drawVignette(ctx, 0.46, 0.58);
+    const title = (info.short + ' · ' + ch.en + '  (' + (pageIdx + 1) + '/' + ch.pages.length + ')');
+    this._verBanner(ctx, title, '★ ' + this._verChapterStars(mode, ch) + '/' + ((ch.levels || []).length * 3));
+    const levels = pg.levels || [];
+    const cols = pg.cols || Math.min(7, levels.length), rows = pg.rows || Math.ceil(levels.length / cols);
+    const region = { x: 196, y: 136, w: W - 392, h: 470 };
+    this._drawLevelTiles(ctx, levels, cols, rows, region, this._verSave(mode), (key) => this.startClassicLevel(key), 8);
+    const hasPrev = pageIdx > 0 || chs.indexOf(ch) > 0;
+    const hasNext = pageIdx + 1 < ch.pages.length || chs.indexOf(ch) + 1 < chs.length;
+    this._drawWorldNav(ctx, pageIdx, ch.pages.length,
+      hasPrev ? () => this._flipVerLevels(-1) : null,
+      hasNext ? () => this._flipVerLevels(1) : null);
+    this._classicRoundButton(ctx, 'LS_BACK_BUTTON', 54, H - 48, 64, () => { Sound.sfx('menu_back', 0.3); this._openVerEpisodes(mode); });
+    this._codexStoryPills(ctx);
+  };
+
+  /* =====================================================================================
+     REV6 part 2 — unified 7-page story map covering Classic, Space, Seasons, Rio, Star Wars, Star Wars II
+     with American comic-book / space-comic bridge issues (#1..#8). */
+  const STORY_PAGES2 = [
+    ['c1', 'c2', 'c3', 'b1', 's1', 's2', 's3', 's4', 's5', 's6', 'b2'],
+    ['c4', 'c5', 'c6', 'c7', 'c8', 'b3'],
+    ['se1', 'se2', 'se3', 'se4', 'se5', 'se6', 'se7', 'se8', 'se9', 'se10'],
+    ['se11', 'se12', 'se13', 'se14', 'se15', 'se16', 'se17', 'se18', 'se19', 'b4'],
+    ['rio_1', 'rio_2', 'rio_3', 'rio_4', 'rio_5', 'rio_6', 'rio_7', 'rio_8', 'rio_9', 'rio_10', 'rio_11', 'rio_12', 'rio_13', 'b5'],
+    ['sw_1', 'sw_2', 'sw_3', 'sw_4', 'sw_5', 'sw_6', 'sw_7', 'sw_8', 'sw_bonus', 'b6'],
+    ['sw2_1', 'sw2_2', 'sw2_3', 'sw2_4', 'sw2_5', 'sw2_6', 'sw2_7', 'sw2_8', 'sw2_chapter_bonus_light', 'sw2_chapter_bonus_dark', 'b7']
+  ];
+  const STORY_ORDER2 = [].concat.apply([], STORY_PAGES2);
+  const STORY_BRIDGES2 = [
+    { id: 'b1', comic: 'bridge_intro_space', title: 'BLAST OFF!', color: '#e02b20' },
+    { id: 'b2', comic: 'bridge_return', title: 'BACK HOME!', color: '#2b6fe0' },
+    { id: 'b3', comic: 'bridge_seasons', title: 'SEASON PORTAL!', color: '#e07a1c' },
+    { id: 'b4', comic: 'bridge_rio', title: 'RIO CALLING!', color: '#2fa86a' },
+    { id: 'b5', comic: 'bridge_starwars', title: 'FORCE AWAKENS!', color: '#f0b21a' },
+    { id: 'b6', comic: 'bridge_sw2', title: 'TWO SIDES!', color: '#c0302a' },
+    { id: 'b7', comic: 'bridge_finale2', title: 'FOREVER!', color: '#3fae4a' }
+  ];
+  const SPACE_TITLES2 = { theme1: 'PIG BANG', theme2: 'COLD CUTS', theme3: 'DANGER ZONE', theme4: 'FRY ME TO THE MOON', theme5: 'RED PLANET', theme6: 'PIG DIPPER' };
+  App.prototype._storyStages = function () {
+    if (this._storyStageList2) return this._storyStageList2;
+    const list = [], byId = {};
+    for (const ch of (window.CLASSIC_DATA.chapters || [])) {
+      const st = { id: 'c' + ch.ep, type: 'classic', ch: ch, title: ch.cn, icon: CLASSIC_ICON[ch.id] || 'BIRD_RED' };
+      list.push(st); byId[st.id] = st;
+    }
+    for (const ch of (SD.chapters || [])) {
+      const n = (SD.chapters || []).indexOf(ch) + 1;
+      const st = { id: 'se' + n, type: 'seasons', ch: ch, title: ch.cn, icon: SEASON_THUMB[ch.id] || 'GOLDEN_EGG_1' };
+      list.push(st); byId[st.id] = st;
+    }
+    for (let i = 1; i <= 6; i++) {
+      const sid = 'theme' + i;
+      const ch = (D.chapters || []).find(c => c.id === sid);
+      if (!ch) continue;
+      const st = { id: 's' + i, type: 'space', chId: sid, ch: ch, title: SPACE_TITLES2[sid] || ch.cn, colors: SPACE_COLORS[i - 1] };
+      list.push(st); byId[st.id] = st;
+    }
+    for (const mode of ['rio', 'sw', 'sw2']) {
+      const data = this._verData(mode) || {};
+      const chs = data.chapters || [];
+      for (let i = 0; i < chs.length; i++) {
+        const ch = chs[i];
+        const st = { id: ch.id, type: mode, ch: ch, title: ch.en, idx: i };
+        list.push(st); byId[st.id] = st;
+      }
+    }
+    for (const b of STORY_BRIDGES2) { b.type = 'bridge'; list.push(b); byId[b.id] = b; }
+    this._storyStageById = byId;
+    this._storyStageList2 = list;
+    return list;
+  };
+  App.prototype._storyPageOf = function (id) {
+    for (let i = 0; i < STORY_PAGES2.length; i++) if (STORY_PAGES2[i].indexOf(id) >= 0) return i;
+    return 0;
+  };
+  App.prototype._stageIdOfChapter = function (kind, ch) {
+    if (!ch) return null;
+    if (this._isVerMode(kind)) return ch.id || null;
+    if (kind === 'classic') return 'c' + ch.ep;
+    if (kind === 'seasons') { const i = (SD.chapters || []).indexOf(ch); return i >= 0 ? 'se' + (i + 1) : null; }
+    if (kind === 'space') return SPACE_STAGE_BY_CH[ch.id] || null;
+    return null;
+  };
+  App.prototype._storyStageProgress = function (st) {
+    if (!st) return { done: 0, total: 1, pct: 0, complete: false };
+    if (st.type === 'bridge') {
+      const seen = !!(this.save.__bridge && this.save.__bridge[st.comic]);
+      return { done: seen ? 1 : 0, total: 1, pct: seen ? 1 : 0, complete: seen };
+    }
+    let save;
+    if (this._isVerMode(st.type)) save = this._verSave(st.type);
+    else if (st.type === 'seasons') save = this.seasonsSave || {};
+    else if (st.type === 'space') save = this.save || {};
+    else save = this.classicSave || {};
+    const levels = (st.ch && st.ch.levels) || [];
+    let done = 0;
+    for (const k of levels) { const r = save && save[k]; if (r && r.stars > 0) done++; }
+    const total = levels.length || 1;
+    return { done: done, total: levels.length, pct: done / total, complete: done >= total && levels.length > 0 };
+  };
+  App.prototype._openStory = function (page) {
+    this._setDataset('classic');
+    window.ACTIVE_CD = window.CLASSIC_DATA;
+    this.screen = 'story'; this.game = null; this.storyFlow = false;
+    this.storyPage = clamp(page || 0, 0, STORY_PAGES2.length - 1);
+    this._storyStages();
+    this._fadeIn();
+    Sound.playMusic('title_theme');
+  };
+  App.prototype._flipStory = function (dir) {
+    const p = (this.storyPage || 0) + dir;
+    if (p < 0 || p >= STORY_PAGES2.length) return;
+    this.storyPage = p; Sound.sfx('menu_select', 0.25);
+  };
+  App.prototype._storyOpenStage = function (st) {
+    if (!st) return;
+    this._lastStoryPage = this.storyPage || 0;
+    if (st.type === 'bridge') {
+      this.storyFlow = false;
+      this.playBridge(st.comic, () => this._openStory(this._storyPageOf(st.id)));
+      return;
+    }
+    if (st.type === 'classic') { this._openClassicLevels(st.ch.id, 0, true); return; }
+    if (st.type === 'seasons') { this._openSeasonsLevels(st.ch.id, 0, true); return; }
+    if (st.type === 'space') { this._openLevels(st.chId, true); return; }
+    if (this._isVerMode(st.type)) { this._openVerLevels(st.type, st.ch.id, 0, true); return; }
+  };
+  App.prototype._storyContinue = function () {
+    this._storyStages();
+    let target = null;
+    for (const id of STORY_ORDER2) {
+      const st = this._storyStageById[id];
+      if (st && !this._storyStageProgress(st).complete) { target = st; break; }
+    }
+    if (!target) {
+      const all = this._storyStages();
+      for (const st of all) { if (!this._storyStageProgress(st).complete) { target = st; break; } }
+    }
+    if (!target) target = this._storyStageById[STORY_ORDER2[STORY_ORDER2.length - 1]];
+    this.storyPage = this._storyPageOf(target.id);
+    this._storyOpenStage(target);
+  };
+  App.prototype._storyChainNext = function (curId) {
+    this._storyStages();
+    const idx = STORY_ORDER2.indexOf(curId);
+    const nextId = idx >= 0 ? STORY_ORDER2[idx + 1] : null;
+    if (!nextId) { this.storyFlow = false; this._openStory(STORY_PAGES2.length - 1); return; }
+    const st = this._storyStageById[nextId];
+    if (st && st.type === 'bridge') {
+      this.storyFlow = true;
+      this._lastStoryPage = this._storyPageOf(nextId);
+      this.playBridge(st.comic, () => {
+        const after = STORY_ORDER2[STORY_ORDER2.indexOf(nextId) + 1];
+        if (after) this._storyEnterStage(after);
+        else { this.storyFlow = false; this._openStory(this._storyPageOf(nextId)); }
+      });
+      return;
+    }
+    this._storyEnterStage(nextId);
+  };
+  App.prototype._storyEnterStage = function (id) {
+    this._storyStages();
+    const st = this._storyStageById[id];
+    if (!st) { this.storyFlow = false; this._openStory(0); return; }
+    this.storyFlow = true;
+    if (st.type === 'classic' || st.type === 'seasons') {
+      const kind = st.type;
+      this._setDataset(kind);
+      const lv = st.ch.pages[0] && st.ch.pages[0].levels[0];
+      if (lv) this.startClassicLevel(lv.key); else { this.storyFlow = false; this._openStory(this._storyPageOf(id)); }
+    } else if (st.type === 'space') {
+      this._setDataset('space');
+      const ch = (D.chapters || []).find(c => c.id === st.chId);
+      if (ch) { this.chapterId = ch.id; this.storyFlow = true; this._continueAfter(ch, -1); }
+      else { this.storyFlow = false; this._openStory(this._storyPageOf(id)); }
+    } else if (this._isVerMode(st.type)) {
+      const lv = st.ch.pages[0] && st.ch.pages[0].levels[0];
+      if (lv) { this._openVerLevels(st.type, st.ch.id, 0, true); this.startClassicLevel(lv.key); }
+      else { this.storyFlow = false; this._openStory(this._storyPageOf(id)); }
+    } else if (st.type === 'bridge') {
+      this._storyChainNext(id);
+    }
+  };
+
+  /* ---------------- story screen rendering (7 pages) */
+  App.prototype._storyStageIdOf = function (st) { return st ? st.id : null; };
+  App.prototype._drawStoryNodeVer = function (ctx, st, cx, cy, r, t, idx, pr) {
+    const hov = Math.hypot(this._mx - cx, this._my - cy) <= r * 1.12;
+    const pulse = hov ? 1.07 : 1 + 0.012 * Math.sin(t * 2 + idx);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(pulse, pulse);
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.beginPath(); ctx.ellipse(0, r * 0.92, r * 0.95, r * 0.28, 0, 0, 6.2832); ctx.fill();
+    const pal = { rio: ['#ffe0a8', '#5a2a10', '#1f3a54'], sw: ['#ffe27a', '#221a08', '#0c1230'], sw2: ['#ffd0a0', '#3a1408', '#2a0f14'] }[st.type] || ['#ffe9b8', '#7a3d1a', '#5a9fd0'];
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.2832);
+    ctx.fillStyle = pal[2]; ctx.fill();
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, r - 7, 0, 6.2832); ctx.clip();
+    // themed gradient disk
+    const data = this._verData(st.type) || {};
+    const th = (data.themes || {})[(st.ch.pages[0] && st.ch.pages[0].theme) || st.ch.themeKey] || {};
+    const c = th.color || { r: 20, g: 30, b: 60 };
+    const g = ctx.createLinearGradient(0, -r, 0, r);
+    g.addColorStop(0, 'rgb(' + Math.min(255, (c.r | 0) + 60) + ',' + Math.min(255, (c.g | 0) + 60) + ',' + Math.min(255, (c.b | 0) + 80) + ')');
+    g.addColorStop(1, 'rgb(' + Math.max(0, (c.r | 0) - 20) + ',' + Math.max(0, (c.g | 0) - 10) + ',' + Math.max(0, (c.b | 0) + 10) + ')');
+    ctx.fillStyle = g; ctx.fillRect(-r, -r, r * 2, r * 2);
+    // official chapter icon (switch sprite bank mode for this dataset)
+    const prevMode = Bank.mode;
+    if (prevMode !== st.type) Bank.setMode(st.type);
+    const icon = this._verChapterIcon(st.type, st.ch, st.idx || 0);
+    const ic = icon ? Bank.getSprite(icon) : null;
+    if (ic) {
+      const k = (r * 1.52) / Math.max(ic.w, ic.h);
+      ctx.drawImage(ic.canvas, -ic.w * k / 2, -ic.h * k / 2 + r * 0.06, ic.w * k, ic.h * k);
+    }
+    if (prevMode !== Bank.mode) Bank.setMode(prevMode);
+    ctx.restore();
+    ctx.lineWidth = 7; ctx.strokeStyle = pal[1]; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.2832); ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = pal[0]; ctx.beginPath(); ctx.arc(0, 0, r - 5, 0, 6.2832); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, r - 10, -2.4, -1.4); ctx.stroke();
+    if (pr.pct > 0.001) {
+      ctx.strokeStyle = pr.complete ? '#5ff07a' : '#ffe14a'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, 0, r + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, pr.pct)); ctx.stroke();
+      ctx.lineCap = 'butt';
+    }
+    if (pr.complete) {
+      ctx.fillStyle = '#3fae4a'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(r * 0.72, -r * 0.72, 15, 0, 6.2832); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(r * 0.72 - 7, -r * 0.72); ctx.lineTo(r * 0.72 - 2, -r * 0.72 + 6); ctx.lineTo(r * 0.72 + 8, -r * 0.72 - 6); ctx.stroke();
+    }
+    ctx.restore();
+    // label
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '900 16px "Arial Black", "Microsoft YaHei", sans-serif';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(14,8,3,0.9)';
+    ctx.strokeText(st.title, cx, cy + r + 24, r * 3.6);
+    ctx.fillStyle = '#ffffff'; ctx.fillText(st.title, cx, cy + r + 24, r * 3.6);
+    ctx.restore();
+    this.buttons.push({ x: cx - r - 8, y: cy - r - 8, w: (r + 8) * 2, h: (r + 8) * 2 + 30, cb: () => { Sound.sfx('menu_select', 0.3); this._lastStoryPage = this.storyPage || 0; this._storyOpenStage(st); } });
+  };
+  const _vOrigDrawNode = App.prototype._drawStoryNode;
+  App.prototype._drawStoryNode = function (ctx, st, cx, cy, r, t, idx, pr) {
+    if (this._isVerMode(st.type)) return this._drawStoryNodeVer(ctx, st, cx, cy, r, t, idx, pr);
+    return _vOrigDrawNode.call(this, ctx, st, cx, cy, r, t, idx, pr);
+  };
+  App.prototype._drawStory = function (ctx) {
+    const t = this.time;
+    const page = clamp(this.storyPage || 0, 0, STORY_PAGES2.length - 1);
+    this.storyPage = page;
+    this._storyStages();
+    const origCD = window.ACTIVE_CD;
+    this._setDataset('classic'); window.ACTIVE_CD = window.CLASSIC_DATA;
+    if (page === 0) {
+      this._drawClassicBackdropMenu(ctx, 'theme1', t, 0.55, 0.9);
+      ctx.save();
+      const g = ctx.createLinearGradient(W * 0.42, 0, W * 0.6, 0);
+      g.addColorStop(0, 'rgba(10,10,45,0)'); g.addColorStop(1, 'rgba(8,8,36,0.96)');
+      ctx.fillStyle = g; ctx.fillRect(W * 0.42, 0, W * 0.58, H);
+      ctx.beginPath(); ctx.rect(W * 0.48, 0, W * 0.52, H); ctx.clip();
+      ctx.fillStyle = 'rgba(8,8,36,0.35)'; ctx.fillRect(W * 0.48, 0, W * 0.52, H);
+      window.BridgeComics.stars(ctx, W, H, t, 90, 5);
+      window.BridgeComics.planet(ctx, W * 0.93, 96, 46, '#c7a8ff', '#5a2fb0', '#ffd98a');
+      window.BridgeComics.planet(ctx, W * 0.78, H - 84, 34, '#a8ffd0', '#1f8a6a', null);
+      ctx.restore();
+      ctx.fillStyle = 'rgba(12,8,4,0.12)'; ctx.fillRect(0, 0, W, H);
+    } else if (page === 1) {
+      this._drawClassicBackdropMenu(ctx, 'theme1', t, 0.5, 0.9);
+      const warm = ctx.createLinearGradient(0, 0, 0, H);
+      warm.addColorStop(0, 'rgba(255,150,70,0.26)'); warm.addColorStop(0.5, 'rgba(255,190,100,0.10)'); warm.addColorStop(1, 'rgba(120,50,140,0.26)');
+      ctx.fillStyle = warm; ctx.fillRect(0, 0, W, H);
+      const sun = ctx.createRadialGradient(W * 0.8, H * 0.5, 10, W * 0.8, H * 0.5, 190);
+      sun.addColorStop(0, 'rgba(255,240,170,0.85)'); sun.addColorStop(0.4, 'rgba(255,190,90,0.45)'); sun.addColorStop(1, 'rgba(255,150,60,0)');
+      ctx.fillStyle = sun; ctx.beginPath(); ctx.arc(W * 0.8, H * 0.5, 190, 0, 6.2832); ctx.fill();
+      window.BridgeComics.cloud(ctx, W * 0.18 + Math.sin(t * 0.25) * 26, 150, 1.1, 0.85);
+      window.BridgeComics.cloud(ctx, W * 0.56 + Math.sin(t * 0.2 + 2) * 30, 116, 0.85, 0.75);
+      ctx.fillStyle = 'rgba(12,8,4,0.05)'; ctx.fillRect(0, 0, W, H);
+    } else if (page === 2 || page === 3) {
+      const off = page === 3 ? 37 : 0;
+      const bands = [
+        { spr: 'LS_BACKGROUND', dx: -480 + off, dy: -330, tint: 'rgba(120,170,255,0.10)' },
+        { spr: 'HALLOWEEN2011_SKY', dx: -160 + off, dy: -92, tint: 'rgba(60,20,90,0.14)' },
+        { spr: 'LS_SUMMER_BACKGROUND', dx: 160 - off, dy: -230, tint: 'rgba(255,210,90,0.10)' },
+        { spr: 'MOONCAKE_SKY', dx: 480 - off, dy: -55, tint: 'rgba(110,30,140,0.16)' }
+      ];
+      const seg = W / 4;
+      for (let i = 0; i < 4; i++) {
+        const r = Bank.getSprite(bands[i].spr);
+        ctx.save();
+        ctx.beginPath();
+        const x0 = i * seg - 1 + (i > 0 ? -14 : 0), x1 = (i + 1) * seg + 1 + (i < 3 ? -14 : 0);
+        ctx.moveTo(x0 + 14, 0); ctx.lineTo(x1 + 14, 0); ctx.lineTo(x1 - 2, H); ctx.lineTo(x0 - 2, H); ctx.closePath(); ctx.clip();
+        if (r) {
+          const sc = Math.max(W / r.w, H / r.h) * 1.0;
+          const dw = r.w * sc, dh = r.h * sc;
+          ctx.drawImage(r.canvas, W / 2 - dw / 2 + bands[i].dx + Math.sin(t * 0.3 + i) * 6, H / 2 - dh / 2 + bands[i].dy, dw, dh);
+        } else { ctx.fillStyle = ['#dff1ff', '#2a1250', '#ffe08a', '#5a1f72'][i]; ctx.fillRect(x0 - 20, 0, seg + 40, H); }
+        ctx.fillStyle = bands[i].tint; ctx.fillRect(x0 - 20, 0, seg + 40, H);
+        ctx.restore();
+        if (i > 0) {
+          ctx.save(); ctx.strokeStyle = 'rgba(20,10,5,0.85)'; ctx.lineWidth = 8;
+          ctx.beginPath(); ctx.moveTo(i * seg + 14, 0); ctx.lineTo(i * seg - 2, H); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,240,200,0.55)'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(i * seg + 20, 0); ctx.lineTo(i * seg + 4, H); ctx.stroke();
+          ctx.restore();
+        }
+      }
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, 'rgba(10,10,25,0.42)'); g.addColorStop(0.3, 'rgba(10,10,25,0.1)'); g.addColorStop(0.72, 'rgba(10,10,25,0.08)'); g.addColorStop(1, 'rgba(10,10,25,0.5)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    } else if (page === 4) {
+      // Rio: golden sunset over the warehouse scene + halftone dots
+      this._setDataset('rio');
+      this._drawClassicBackdropMenu(ctx, 'theme2', t, 0.6, 0.88);
+      const warm = ctx.createLinearGradient(0, 0, 0, H);
+      warm.addColorStop(0, 'rgba(255,160,60,0.28)'); warm.addColorStop(0.55, 'rgba(255,210,120,0.08)'); warm.addColorStop(1, 'rgba(30,60,140,0.3)');
+      ctx.fillStyle = warm; ctx.fillRect(0, 0, W, H);
+      window.BridgeComics.halftone(ctx, W, H, '#ffb84a', 12, 0.05);
+      const sun = ctx.createRadialGradient(W * 0.18, H * 0.32, 10, W * 0.18, H * 0.32, 220);
+      sun.addColorStop(0, 'rgba(255,236,160,0.7)'); sun.addColorStop(0.4, 'rgba(255,180,80,0.35)'); sun.addColorStop(1, 'rgba(255,140,60,0)');
+      ctx.fillStyle = sun; ctx.beginPath(); ctx.arc(W * 0.18, H * 0.32, 220, 0, 6.2832); ctx.fill();
+      this._setDataset('classic');
+    } else if (page === 5) {
+      // Star Wars: deep space starfield + planets
+      this._setDataset('sw');
+      this._drawClassicBackdropMenu(ctx, 'theme_menu_tatooine_space_1', t, 0.5, 0.92);
+      window.BridgeComics.planet(ctx, W * 0.86, 132, 54, '#ffd58a', '#d97b26', '#ffe9b0');
+      window.BridgeComics.planet(ctx, W * 0.1, H - 150, 40, '#a8ffd0', '#1f8a6a', null);
+      ctx.fillStyle = 'rgba(4,6,26,0.18)'; ctx.fillRect(0, 0, W, H);
+      this._setDataset('classic');
+    } else {
+      // Star Wars II: dual-sided space with blue/red split tint
+      this._setDataset('sw2');
+      this._drawClassicBackdropMenu(ctx, 'theme_menu_episode_selection', t, 0.5, 0.92);
+      const lg = ctx.createLinearGradient(0, 0, W * 0.5, 0);
+      lg.addColorStop(0, 'rgba(40,110,220,0.30)'); lg.addColorStop(1, 'rgba(40,110,220,0)');
+      ctx.fillStyle = lg; ctx.fillRect(0, 0, W * 0.55, H);
+      const rg = ctx.createLinearGradient(W * 0.45, 0, W, 0);
+      rg.addColorStop(0, 'rgba(200,40,30,0)'); rg.addColorStop(1, 'rgba(200,40,30,0.30)');
+      ctx.fillStyle = rg; ctx.fillRect(W * 0.45, 0, W * 0.55, H);
+      window.BridgeComics.planet(ctx, W * 0.1, 120, 44, '#a8d0ff', '#2a4aa0', null);
+      window.BridgeComics.planet(ctx, W * 0.9, H - 140, 42, '#ffb0a0', '#8a2018', null);
+      this._setDataset('classic');
+    }
+    window.ACTIVE_CD = window.CLASSIC_DATA;
+    this._drawVignette(ctx, 0.2, 0.48);
+    this._drawRibbon(ctx, '联动篇章 · STORY', (page + 1) + ' / ' + STORY_PAGES2.length);
+    this._classicPill(ctx, W - 96, 46, 140, 42, '▶ 继续', () => this._storyContinue(), { bg: '#b3401a', bgHover: '#d0542a', fg: '#fff2cc', border: '#3b1e0a', fontSize: 19 });
+    this._classicPill(ctx, W - 248, 46, 104, 42, '图鉴', () => { Sound.sfx('menu_select', 0.3); this._openCodex('birds'); }, { bg: 'rgba(36,96,124,0.92)', bgHover: '#3f8bb0', fg: '#eaf7ff', border: 'rgba(180,230,255,0.7)', fontSize: 19 });
+    const ids = STORY_PAGES2[page];
+    const stages = ids.map(id => this._storyStageById[id]).filter(Boolean);
+    const pos = stages.length <= 8
+      ? this._storyNodePositions(stages.length, 1, 190, W - 190, 396, 396)
+      : this._storyNodePositions(stages.length, 2, 116, W - 116, 252, 452);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,238,180,0.85)'; ctx.lineWidth = 6; ctx.setLineDash([14, 12]); ctx.lineDashOffset = -t * 34; ctx.lineCap = 'round';
+    for (let i = 0; i + 1 < pos.length; i++) {
+      const a = pos[i], b = pos[i + 1];
+      if (Math.abs(a[1] - b[1]) < 12 || Math.abs(a[0] - b[0]) < 24) {
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      } else {
+        const right = a[2] % 2 === 0;
+        const edge = right ? W - 40 : 40;
+        ctx.beginPath(); ctx.moveTo(a[0], a[1] + (b[1] > a[1] ? 48 : -48));
+        ctx.quadraticCurveTo(a[0], a[1] + (b[1] > a[1] ? 108 : -108), edge, (a[1] + b[1]) / 2);
+        ctx.quadraticCurveTo(b[0], b[1] + (b[1] > a[1] ? -108 : 108), b[0], b[1] + (b[1] > a[1] ? -48 : 48));
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    const nr = stages.length > 12 ? 38 : (stages.length <= 8 ? 46 : 42);
+    for (let i = 0; i < stages.length; i++) {
+      const st = stages[i], p = pos[i];
+      const pr = this._storyStageProgress(st);
+      this._drawStoryNode(ctx, st, p[0], p[1], nr, t, i, pr);
+    }
+    const navY = H - 40;
+    this._classicRoundButton(ctx, 'BUTTON_ARROW_LEFT', W / 2 - 68, navY, 50, page > 0 ? () => { Sound.sfx('menu_select', 0.3); this.storyPage = page - 1; } : null, { alpha: page > 0 ? 1 : 0.28, glyph: '◀' });
+    this._classicRoundButton(ctx, 'BUTTON_ARROW_LEFT', W / 2 + 68, navY, 50, page + 1 < STORY_PAGES2.length ? () => { Sound.sfx('menu_select', 0.3); this.storyPage = page + 1; } : null, { alpha: page + 1 < STORY_PAGES2.length ? 1 : 0.28, glyph: '▶', flipX: true });
+    ctx.save();
+    for (let i = 0; i < STORY_PAGES2.length; i++) {
+      ctx.beginPath(); ctx.arc(W / 2 + (i - (STORY_PAGES2.length - 1) / 2) * 22, navY, 7, 0, 6.2832);
+      ctx.fillStyle = i === page ? '#ffe14a' : 'rgba(255,255,255,0.42)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(30,15,5,0.85)'; ctx.lineWidth = 2.5; ctx.stroke();
+    }
+    ctx.restore();
+    this._classicRoundButton(ctx, 'LS_BACK_BUTTON', 52, H - 46, 62, () => { Sound.sfx('menu_back', 0.3); this.showMenu(); });
+  };
+  /* keep nextClassicLevel aware of ver kinds through _stageIdOfChapter wrapper (now ch.id) */
+  const _vOrigNextClassicLevel = App.prototype.nextClassicLevel;
+  App.prototype.nextClassicLevel = function (key) {
+    const meta = this.classicLevelMeta(key);
+    if (meta && this._isVerMode(meta.kind)) {
+      const atEnd = meta.chapter && meta.page && (meta.idx + 1 >= meta.page.levels.length) && (meta.pageIdx + 1 >= meta.chapter.pages.length);
+      const go = () => {
+        if (this.storyFlow && atEnd && meta.chapter) {
+          const sid = this._stageIdOfChapter(meta.kind, meta.chapter);
+          if (sid) { this._storyChainNext(sid); return; }
+        }
+        if (meta && meta.nextKey) this.startClassicLevel(meta.nextKey, { skipIntro: true });
+        else this.backToClassicLevels();
+      };
+      go();
+      return;
+    }
+    return _vOrigNextClassicLevel.call(this, key);
+  };
+
 })();

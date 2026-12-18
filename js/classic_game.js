@@ -45,7 +45,7 @@
   }
 
   const Art = {
-    _maskCache: {}, _bgCache: {},
+    _maskCache: {}, _bgCache: {}, _tintCache: {},
     /* Returns {canvas, w, h, ax, ay} for a theme layer, filling masked sprites with the tile texture. */
     layerSprite(lay) {
       if (!lay || !lay.spr) return null;
@@ -67,6 +67,93 @@
       this._maskCache[key] = out || null;
       return out || null;
     },
+    /* Tint a sprite silhouette with a solid colour (new-theme mask layers, cached). */
+    tintedSprite(name, col) {
+      const key = name + '|' + col.r + ',' + col.g + ',' + col.b;
+      if (this._tintCache[key] !== undefined) return this._tintCache[key];
+      const r = Bank.getSprite(name);
+      if (!r) { this._tintCache[key] = null; return null; }
+      const c = document.createElement('canvas');
+      c.width = r.w; c.height = r.h;
+      const cx = c.getContext('2d');
+      cx.drawImage(r.canvas, 0, 0);
+      cx.globalCompositeOperation = 'source-in';
+      cx.fillStyle = colStr(col, 1);
+      cx.fillRect(0, 0, r.w, r.h);
+      const out = { canvas: c, ax: r.ax, ay: r.ay, w: r.w, h: r.h };
+      this._tintCache[key] = out;
+      return out;
+    },
+    /* ---------------- New KA3D theme system (Star Wars / Star Wars II, mixed SW themes) ----------
+       Layers are objects {sprite, offsetX, offsetY, scale/scaleX/scaleY, zDistance, xMult,
+       flags:[H_REPEAT...], alpha, velX, downFillColor, upFillColor}; offsets are in 1024x768 design px. */
+    _isNewTheme(theme) { return !!(theme && theme.newStyle); },
+    _layList(layers) {
+      if (!layers) return [];
+      if (Array.isArray(layers)) return layers.slice();
+      if (typeof layers === 'object') return Object.keys(layers).map(k => layers[k]);
+      return [];
+    },
+    _newLayer(ctx, lay, mode, o) {
+      if (!lay || typeof lay !== 'object' || !lay.sprite) return;
+      if (Array.isArray(lay)) return;
+      const kx = W / 1024, ky = H / 768; // official 1024x768 design space stretched to 16:9
+      let r = Bank.getSprite(lay.sprite);
+      if (!r) return;
+      const col = lay.downFillColor;
+      const isMask = /MASK/i.test(String(lay.sprite));
+      if (isMask && col && col.r !== undefined) { r = this.tintedSprite(lay.sprite, col) || r; }
+      const sx = (lay.scaleX !== undefined) ? num(lay.scaleX, 1) : num(lay.scale, 1);
+      const sy = (lay.scaleY !== undefined) ? num(lay.scaleY, 1) : num(lay.scale, 1);
+      const w = r.w * sx * kx, h = r.h * sy * ky;
+      if (!(w > 0.5 && h > 0.5)) return;
+      const z = (lay.zDistance !== undefined) ? num(lay.zDistance, 1) : (mode === 'fg' ? 0 : 1);
+      const xm = (lay.xMult !== undefined) ? num(lay.xMult, 0) : null;
+      const par = (xm !== null) ? xm : Math.max(0, 1 - Math.min(1, Math.max(-0.5, z)));
+      const flags = Array.isArray(lay.flags) ? lay.flags : [];
+      const hRep = flags.indexOf('H_REPEAT') >= 0;
+      const vRep = flags.indexOf('V_REPEAT') >= 0;
+      let ox = W / 2 + num(lay.offsetX, 0) * kx - o.panPx * par;
+      if (lay.velX) ox -= num(lay.velX, 0) * kx * (o.time || 0) * 0.12;
+      let oy = o.gy + num(lay.offsetY, 0) * ky;
+      const px = ox - r.ax * sx * kx, py = oy - r.ay * sy * ky;
+      ctx.save();
+      if (lay.alpha !== undefined) ctx.globalAlpha *= Math.max(0, Math.min(1, num(lay.alpha, 1)));
+      if (hRep) {
+        let x0 = ((px % w) + w) % w; if (x0 > 0) x0 -= w;
+        for (let x = x0; x < W + 2; x += w) {
+          ctx.drawImage(r.canvas, x, py, w, h);
+          if (vRep) for (let y = py + h; y < H + 2; y += h) ctx.drawImage(r.canvas, x, y, w, h);
+        }
+      } else if (vRep) {
+        let y0 = ((py % h) + h) % h; if (y0 > 0) y0 -= h;
+        for (let y = y0; y < H + 2; y += h) ctx.drawImage(r.canvas, px, y, w, h);
+      } else {
+        ctx.drawImage(r.canvas, px, py, w, h);
+      }
+      // colour fill below / above the sprite (ground dirt, mask bases)
+      if (col && col.r !== undefined && !isMask) {
+        const fy = py + h - 2;
+        if (fy < H + 4) { ctx.fillStyle = colStr(col, 1); ctx.fillRect(0, fy, W, H - fy + 6); }
+      }
+      if (lay.upFillColor && lay.upFillColor.r !== undefined) {
+        const uy = py + 2;
+        if (uy > -4) { ctx.fillStyle = colStr(lay.upFillColor, 1); ctx.fillRect(0, 0, W, Math.min(H, uy)); }
+      }
+      ctx.restore();
+    },
+    _newLayersFor(ctx, theme, layers, mode, o) {
+      const list = this._layList(layers).filter(l => l && typeof l === 'object' && !Array.isArray(l) && l.sprite);
+      if (mode === 'bg') list.sort((a, b) => num(b.zDistance, 1) - num(a.zDistance, 1));
+      else list.sort((a, b) => num(b.zDistance, 0) - num(a.zDistance, 0));
+      for (const l of list) this._newLayer(ctx, l, mode, o);
+    },
+    _isGroundLayer(l) {
+      if (!l || typeof l !== 'object' || Array.isArray(l) || !l.sprite) return false;
+      const z = num(l.zDistance, 0);
+      if (z < -0.001) return false;
+      return !!(l.downFillColor || /GROUND/i.test(String(l.sprite)) || (Array.isArray(l.flags) && l.flags.indexOf('H_REPEAT') >= 0));
+    },
     /* Draws the Classic theme backdrop: sky gradient + parallax layers.
        opts: {camX, camY, zoom, groundY (screen y of world ground), time, tint} */
     drawBackdrop(ctx, themeName, opts) {
@@ -81,6 +168,13 @@
       g.addColorStop(1, colStr(theme.color, 1.12));
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
+      if (this._isNewTheme(theme)) {
+        ctx.save();
+        this._newLayersFor(ctx, theme, theme.bgLayers, 'bg', { panPx: camX * zoom, gy: H / 2, time: (opts && opts.time) || 0 });
+        ctx.restore();
+        this._skyGrad = g;
+        return;
+      }
       const rawLayers = theme.bgLayers || [];
       const list = Array.isArray(rawLayers) ? rawLayers : Object.keys(rawLayers).map(k => rawLayers[k]);
       const ds = H / 768;
@@ -111,33 +205,55 @@
       const bottomY = cy + H / 2 / zoom + 120;
       const gc = theme.groundColor || { r: 60, g: 110, b: 40 };
       const gy = (0 - cy) * zoom + H / 2; // screen y of the ground surface (world y = 0)
-      if (gy > H + 8) return;
-      ctx.save();
-      // soil fill (world space pattern so it pans/zooms with the camera)
-      ctx.translate(W / 2 - cx * zoom, H / 2 - cy * zoom);
-      ctx.scale(zoom, zoom);
-      ctx.fillStyle = colStr(gc, 1);
-      ctx.fillRect(left, 0, right - left, bottomY);
-      const tx = theme.texture ? Bank.texture(theme.texture) : null;
-      if (tx) {
-        const pat = ctx.createPattern(tx, 'repeat');
-        if (pat) {
-          ctx.save();
-          // the 256px tile texture represents ~4 physics units (80 px) of ground detail
-          ctx.scale(0.5, 0.5);
-          ctx.fillStyle = pat;
-          ctx.fillRect(left * 2, 0, (right - left) * 2, bottomY * 2);
-          ctx.restore();
-        }
-      } else {
-        ctx.fillStyle = 'rgba(0,0,0,0.15)';
-        ctx.fillRect(left, 30, right - left, bottomY - 30);
+      if (this._isNewTheme(theme)) {
+        // new theme system: fg ground layers anchored to the world ground line
+        if (gy > H + 260) return;
+        ctx.save();
+        const berth = Math.max(0, gy);
+        ctx.fillStyle = colStr(gc, 1);
+        ctx.fillRect(0, berth, W, H - berth);
+        const fgList = this._layList(theme.fgLayers).filter(l => this._isGroundLayer(l));
+        fgList.sort((a, b) => num(b.zDistance, 0) - num(a.zDistance, 0));
+        for (const l of fgList) this._newLayer(ctx, l, 'fg', { panPx: cx * zoom, gy: gy, time: 0, ground: true });
+        ctx.restore();
+        // legacy array fg layers (mixed SW themes) drawn in world space below
       }
+      if (!this._isNewTheme(theme)) {
+        if (gy > H + 8) return;
+        ctx.save();
+        // soil fill (world space pattern so it pans/zooms with the camera)
+        ctx.translate(W / 2 - cx * zoom, H / 2 - cy * zoom);
+        ctx.scale(zoom, zoom);
+        ctx.fillStyle = colStr(gc, 1);
+        ctx.fillRect(left, 0, right - left, bottomY);
+        const tx = theme.texture ? Bank.texture(theme.texture) : null;
+        if (tx) {
+          const pat = ctx.createPattern(tx, 'repeat');
+          if (pat) {
+            ctx.save();
+            // the 256px tile texture represents ~4 physics units (80 px) of ground detail
+            ctx.scale(0.5, 0.5);
+            ctx.fillStyle = pat;
+            ctx.fillRect(left * 2, 0, (right - left) * 2, bottomY * 2);
+            ctx.restore();
+          }
+        } else {
+          ctx.fillStyle = 'rgba(0,0,0,0.15)';
+          ctx.fillRect(left, 30, right - left, bottomY - 30);
+        }
+        ctx.restore();
+      }
+      if (gy > H + 8) return;
       // foreground strip (grass edge / shrub silhouette) tiled in world space at y = 0
       const fg = theme.fgLayers || [];
       const fgList = Array.isArray(fg) ? fg : Object.keys(fg).map(k => fg[k]);
+      ctx.save();
+      ctx.translate(W / 2 - cx * zoom, H / 2 - cy * zoom);
+      ctx.scale(zoom, zoom);
       for (let li = 0; li < fgList.length; li++) {
-        const lay = normLayer(fgList[li]);
+        const raw = fgList[li];
+        if (this._isNewTheme(theme) && !Array.isArray(raw)) continue;
+        const lay = normLayer(raw);
         if (!lay) continue;
         const r = this.layerSprite(lay);
         if (!r) continue;
@@ -155,6 +271,19 @@
           ctx.drawImage(r.canvas, x, topY, r.w * scF, r.h * scF);
         }
       }
+      ctx.restore();
+    },
+    /* Foreground overlay layers (zDistance < 0) drawn after world entities. */
+    drawForeground(ctx, themeName, cam) {
+      const theme = (CD.themes || {})[themeName] || {};
+      if (!this._isNewTheme(theme)) return;
+      const zoom = cam.zoom, cx = cam.x, cy = cam.y;
+      const gy = (0 - cy) * zoom + H / 2;
+      if (gy > H + 400) return;
+      const list = this._layList(theme.fgLayers).filter(l => l && typeof l === 'object' && !Array.isArray(l) && l.sprite && num(l.zDistance, 0) < -0.001);
+      list.sort((a, b) => num(b.zDistance, 0) - num(a.zDistance, 0));
+      ctx.save();
+      for (const l of list) this._newLayer(ctx, l, 'fg', { panPx: cx * zoom, gy: gy, time: 0, ground: true });
       ctx.restore();
     },
     /* Static terrain block: sprite silhouette filled with a tiled theme texture. */
@@ -243,7 +372,8 @@
     /* Official first-show tutorial cards (TUTORIAL_RED/BLUE/YELLOW/BLACK/WHITE/BOOMERANG/BIG_BROTHER/PUFFER). */
     _maybeTutorial(bird) {
       if (!bird || this.tutorial || !this.app || !this.app._needsBirdTutorial) return;
-      if (this.app.noTutorials) return;
+      if (this.app.noTutorials || CD.noTutorials) return;
+      if ((CD.style === 'rio' || CD.style === 'sw' || CD.style === 'sw2')) return;
       const map = { RedBird: 'TUTORIAL_RED', SmallBlueBird: 'TUTORIAL_BLUE', YellowBird: 'TUTORIAL_YELLOW', BlackBird: 'TUTORIAL_BLACK',
         BasicBird2: 'TUTORIAL_WHITE', BoomerangBird: 'TUTORIAL_BOOMERANG', RedBigBird: 'TUTORIAL_BIG_BROTHER', GlobeBird: 'TUTORIAL_PUFFER' };
       const comp = map[bird.defName];
@@ -370,6 +500,7 @@
       this.engine = Engine.create({ enableSleeping: true, gravity: { x: 0, y: GRAV_PX } });
       const world = lv.world || {};
       const firstBirdDef = null;
+      let hasGround = false;
       for (const name in world) {
         const o = world[name];
         const defn = CD.blocks[o.d];
@@ -379,6 +510,7 @@
           if (Bank.has(o.d)) this.decos.push({ sprite: o.d, x: wx, y: wy, ang: a, scale: 1 });
           continue;
         }
+        if (defn.hidden) continue;
         const group = defn.group || '';
         if (group === 'birds') {
           if (defn.controllable === false) continue;
@@ -386,7 +518,8 @@
           this._addBird(name, o, defn, wx, wy);
         } else if ((group === 'piglettes' || group === 'levelGoals') && defn.levelGoal) {
           this._addPig(name, o, defn, wx, wy, a);
-        } else if (group === 'ground' || defn.materialName === 'staticGround') {
+        } else if (group === 'ground' || (defn.materialName === 'staticGround' && !defn.terrain)) {
+          hasGround = true;
           this._addGround(name, o, defn);
         } else if (defn.collision === false) {
           const spr = defn.sprite || o.d;
@@ -395,6 +528,8 @@
           this._addBlock(name, o, defn, wx, wy, a);
         }
       }
+      // Star Wars / Star Wars II levels have no authored Ground object: synthesize the world floor at y=0.
+      if (!hasGround) this._addGround('__ground__', { d: 'Ground' }, CD.blocks.Ground || { materialName: 'staticGround' });
       this._setupJoints();
       // hybrid bird trial: replace the level's bird queue with the lab hybrid bird (x2 attempts)
       if (this.hybridTrial && this.app && this.app._ensureHybridSprite) {
@@ -438,10 +573,10 @@
       this.activeBird = first;
       this.dragVec = { x: 0, y: 0 }; this.dragRaw = { x: 0, y: 0 };
 
-      // camera (iPad design 1024x768 scaled to 720p height)
+      // camera (iPad design 1024x768 scaled to 720p height; Star Wars II uses ios/android keys)
       const camFrom = (cd) => {
         if (!cd) return null;
-        const ip = cd.ipad || cd.iphone;
+        const ip = cd.ipad || cd.iphone || cd.ios || cd.android || ((cd.sx !== undefined) ? cd : null);
         if (!ip) return null;
         const sx = num(ip.sx, 0);
         if (sx <= 0) return null;
@@ -663,6 +798,7 @@
         exploded: false, hitFlash: 0, _dmgSfxT: -9, _collT: -9, _dustT: -9,
         zOrder: num(defn.z_order, 0), isStatic: isStatic
       };
+      if (ent.texture === '__theme__') ent.texture = (this.theme && this.theme.texture) || '';
       const bodyOpt = isStatic
         ? { isStatic: true, density: 1, friction: mp.friction, restitution: mp.restitution }
         : { density: mp.density, friction: mp.friction, restitution: mp.restitution };
@@ -1933,6 +2069,8 @@
       ClassicArt.drawGround(ctx, this.themeName, { x: cam.x + this.panX, y: cam.y + this.panY, zoom: cam.zoom, anchorOffsetX: 0 });
       // world entities
       this._drawEntitiesOnly(ctx);
+      // themed foreground layers (new KA3D theme system)
+      ClassicArt.drawForeground(ctx, this.themeName, { x: cam.x + this.panX, y: cam.y + this.panY, zoom: cam.zoom });
       // HUD (hidden while paused, matching Space)
       if (!this.paused) this._drawHud(ctx);
       // pause overlay

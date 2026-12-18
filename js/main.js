@@ -473,6 +473,10 @@
         this._flipSeasonsLevels(dir);
       } else if (this.screen === 's_episodes' && this._flipSeasonsEpisodes) {
         this._flipSeasonsEpisodes(dir);
+      } else if (this.screen === 'v_levels' && this._flipVerLevels) {
+        this._flipVerLevels(dir);
+      } else if (this.screen === 'v_episodes' && this._flipVerEpisodes) {
+        this._flipVerEpisodes(dir);
       } else if (this.screen === 'levels') {
         this._lvMove(dir);
       } else if (this.screen === 'episodes') {
@@ -520,11 +524,14 @@
         else if (this.screen === 'episodes') { this.showMenu(); }
         else if (this.screen === 'c_levels') this._openClassicEpisodes();
         else if (this.screen === 's_levels') this._openSeasonsEpisodes();
-        else if (this.screen === 'c_episodes' || this.screen === 's_episodes' || this.screen === 'story') this.showMenu();
+        else if (this.screen === 'v_levels' && this._openVerEpisodes) this._openVerEpisodes(this.verMode);
+        else if (this.screen === 'c_episodes' || this.screen === 's_episodes' || this.screen === 'v_episodes' || this.screen === 'story') this.showMenu();
       } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
         const dir = ev.key === 'ArrowLeft' ? -1 : 1;
         if (this.screen === 'episodes') this._epMove(dir);
         else if (this.screen === 'levels') this._lvMove(dir);
+        else if (this.screen === 'v_levels' && this._flipVerLevels) this._flipVerLevels(dir);
+        else if (this.screen === 'v_episodes' && this._flipVerEpisodes) this._flipVerEpisodes(dir);
       }
     });
     // basic touch support
@@ -908,6 +915,8 @@
     else if (this.screen === 'c_levels') { if (this._drawClassicLevels) this._drawClassicLevels(ctx); }
     else if (this.screen === 's_episodes') { if (this._drawSeasonsEpisodes) this._drawSeasonsEpisodes(ctx); }
     else if (this.screen === 's_levels') { if (this._drawSeasonsLevels) this._drawSeasonsLevels(ctx); }
+    else if (this.screen === 'v_episodes') { if (this._drawVerEpisodes) this._drawVerEpisodes(ctx); }
+    else if (this.screen === 'v_levels') { if (this._drawVerLevels) this._drawVerLevels(ctx); }
     else if (this.screen === 'codex') { if (this._drawCodex) this._drawCodex(ctx); }
     else if (this.screen === 'dave') { if (this._drawDave) this._drawDave(ctx); }
     else if (this.screen === 'lab') { if (this._drawLab) this._drawLab(ctx); }
