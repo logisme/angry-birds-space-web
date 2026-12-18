@@ -385,7 +385,7 @@
     this.comic = null;
     this._mx = -1; this._my = -1;
     this.fade = 0;                    // screen-change fade timer (seconds)
-    if (this._initWelcome) this._initWelcome(); // rotating Classic/Space welcome page + classic save
+    if (this._initWelcome) this._initWelcome(); // rotating Classic/Space/Seasons welcome slideshow + saves
     this._bindInput();
     this._resize();
     window.addEventListener('resize', () => this._resize());
@@ -477,7 +477,8 @@
         else if (this.screen === 'levels') this._openEpisodes(this.chapterId);
         else if (this.screen === 'episodes') { this.showMenu(); }
         else if (this.screen === 'c_levels') this._openClassicEpisodes();
-        else if (this.screen === 'c_episodes' || this.screen === 'story') this.showMenu();
+        else if (this.screen === 's_levels') this._openSeasonsEpisodes();
+        else if (this.screen === 'c_episodes' || this.screen === 's_episodes' || this.screen === 'story') this.showMenu();
       } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
         const dir = ev.key === 'ArrowLeft' ? -1 : 1;
         if (this.screen === 'episodes') this._epMove(dir);
@@ -643,11 +644,8 @@
     this.screen = 'menu'; this.game = null; this.menuPanel = null;
     this.quitConfirm = false; this.quitConfirmed = false;
     if (this.welcome) { this.welcome.t = 0; this.welcome.fade = 1; }
-    if (this._setDataset) {
-      const ph = (this.welcome && this.welcome.phase === 'space') ? 'space' : 'classic';
-      this._setDataset(ph);
-      Sound.playMusic(ph === 'classic' ? 'title_theme' : 'AB_space_theme');
-    } else Sound.playMusic('AB_space_theme');
+    if (this._applyWelcomeSlide) this._applyWelcomeSlide();
+    else Sound.playMusic('AB_space_theme');
     this._fadeIn();
   };
   App.prototype._openEpisodes = function (focusId) {
@@ -857,6 +855,8 @@
     else if (this.screen === 'story') { if (this._drawStory) this._drawStory(ctx); }
     else if (this.screen === 'c_episodes') { if (this._drawClassicEpisodes) this._drawClassicEpisodes(ctx); }
     else if (this.screen === 'c_levels') { if (this._drawClassicLevels) this._drawClassicLevels(ctx); }
+    else if (this.screen === 's_episodes') { if (this._drawSeasonsEpisodes) this._drawSeasonsEpisodes(ctx); }
+    else if (this.screen === 's_levels') { if (this._drawSeasonsLevels) this._drawSeasonsLevels(ctx); }
     else this._drawLevels(ctx);
     this._drawFade(ctx);
   };
@@ -1363,10 +1363,14 @@
       return;
     }
     const loadClassic = () => {
-      if (window.CLASSIC_DATA && Bank.loadClassic) return Bank.loadClassic((p) => { if (pct) pct.textContent = Math.round(p * 100) + '%'; });
+      if (window.CLASSIC_DATA && Bank.loadClassic) return Bank.loadClassic((p) => { if (pct) pct.textContent = Math.round(40 + p * 35) + '%'; });
       return Promise.resolve();
     };
-    Bank.load((p) => { if (pct) pct.textContent = Math.round(p * 55) + '%'; }).then(loadClassic).then(() => {
+    const loadSeasons = () => {
+      if (window.SEASONS_DATA && Bank.loadSeasons) return Bank.loadSeasons((p) => { if (pct) pct.textContent = Math.round(75 + p * 25) + '%'; });
+      return Promise.resolve();
+    };
+    Bank.load((p) => { if (pct) pct.textContent = Math.round(p * 40) + '%'; }).then(loadClassic).then(loadSeasons).then(() => {
       try {
         if (loading) loading.style.display = 'none';
         const app = new App();

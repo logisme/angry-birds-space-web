@@ -1,15 +1,17 @@
 /* Sprite bank: loads PC textures and provides cropped sprites + composites.
-   Supports two datasets: Angry Birds Space (GAME_DATA, assets/images) and
-   Angry Birds Classic 4.0.0 (CLASSIC_DATA, assets/classic/images). */
+   Supports three datasets:
+     - Angry Birds Space 1.4.1     (GAME_DATA,     assets/images)
+     - Angry Birds Classic 4.0.0   (CLASSIC_DATA,  assets/classic/images)
+     - Angry Birds Seasons 2.1.0   (SEASONS_DATA,  assets/seasons/images, falls back to Classic art) */
 (function () {
   'use strict';
-  const ROOTS = { space: 'assets/images/', classic: 'assets/classic/images/' };
+  const ROOTS = { space: 'assets/images/', classic: 'assets/classic/images/', seasons: 'assets/seasons/images/' };
 
   const Bank = {
     mode: 'space',
     images: {},
     loaded: true,
-    loadedModes: { space: false, classic: false },
+    loadedModes: { space: false, classic: false, seasons: false },
     spriteCache: new Map(), compCache: new Map(), missing: new Set(),
     _ds: {},
 
@@ -21,9 +23,12 @@
       }
       return this._ds[mode];
     },
-    _data() {
-      return this.mode === 'classic' ? (window.CLASSIC_DATA || {}) : (window.GAME_DATA || {});
+    _dataFor(mode) {
+      if (mode === 'classic') return window.CLASSIC_DATA || {};
+      if (mode === 'seasons') return window.SEASONS_DATA || {};
+      return window.GAME_DATA || {};
     },
+    _data() { return this._dataFor(this.mode); },
     _sync() {
       const ds = this._dsFor(this.mode);
       this.images = ds.images;
@@ -34,7 +39,7 @@
     },
     /* Switch the active dataset (each dataset keeps its own image + sprite caches). */
     setMode(mode) {
-      this.mode = (mode === 'classic') ? 'classic' : 'space';
+      this.mode = (mode === 'classic' || mode === 'seasons') ? mode : 'space';
       this._sync();
       return this.mode;
     },
@@ -86,24 +91,92 @@
       });
     },
 
-    has(name) {
-      const D = this._data();
-      return !!(name && ((D.sprites && D.sprites[name]) || (D.comps && D.comps[name])));
+    /* Preload Seasons 2.1.0 textures (missing ones fall back to Classic images). */
+    loadSeasons(onProgress) {
+      const C = window.SEASONS_DATA || {};
+      const ds = this._dsFor('seasons');
+      const texs = new Set();
+      for (const k in (C.sprites || {})) texs.add(C.sprites[k][0]);
+      // theme / static-block textures referenced only through the textures map:
+      // load only those that physically exist under assets/seasons/images (others use Classic fallback)
+      const fileSet = C.imageFiles || null;
+      if (Array.isArray(fileSet)) for (const f of fileSet) texs.add(f);
+      for (const k in (C.textures || {})) {
+        const f = C.textures[k];
+        if (!fileSet || fileSet.indexOf(f) >= 0) texs.add(f);
+      }
+      return this._loadTextures(Array.from(texs), ROOTS.seasons, ds, onProgress).then(() => {
+        this.loadedModes.seasons = true;
+        if (this.mode === 'seasons') this._sync();
+      });
     },
 
-    /* Tileable / theme texture lookup by official texture name (Classic themes, static blocks). */
-    texture(name) {
-      const D = this._data();
+    /* Resolve image (with Classic / Space fallback for Seasons). */
+    _img(tex) {
+      if (!tex) return null;
+      const cur = this._dsFor(this.mode).images;
+      if (cur[tex]) return cur[tex];
+      if (this.mode !== 'space') {
+        const cm = this._dsFor('classic').images;
+        if (cm[tex]) return cm[tex];
+        const sm = this._dsFor('seasons').images;
+        if (sm[tex]) return sm[tex];
+      }
+      return null;
+    },
+
+    _resolve(name) {
       if (!name) return null;
-      const tmap = D.textures || {};
-      const file = tmap[name] || (/\.(png|jpg)$/i.test(name) ? name : (name + '.png'));
-      return this.images[file] || null;
+      const D = this._data();
+      if (D.sprites && D.sprites[name]) return { D: D, kind: 's' };
+      if (D.comps && D.comps[name]) return { D: D, kind: 'c' };
+      if (this.mode !== 'space') {
+        const C = window.CLASSIC_DATA;
+        if (C && C.sprites && C.sprites[name]) return { D: C, kind: 's' };
+        if (C && C.comps && C.comps[name]) return { D: C, kind: 'c' };
+        const S = window.SEASONS_DATA;
+        if (S && S.sprites && S.sprites[name]) return { D: S, kind: 's' };
+        if (S && S.comps && S.comps[name]) return { D: S, kind: 'c' };
+      }
+      return null;
     },
 
-    _cut(name) {
+    has(name) { return !!this._resolve(name); },
+
+    /* Tileable / theme texture lookup by official texture name (dataset-aware, no cross-game mixing). */
+    texture(name) {
+      if (!name) return null;
       const D = this._data();
+      const tmap = D.textures || {};
+      if (this.mode === 'space') {
+        const file = tmap[name] || (/\.(png|jpg)$/i.test(name) ? name : (name + '.png'));
+        return this._dsFor('space').images[file] || null;
+      }
+      if (this.mode === 'classic') {
+        if (!tmap[name]) return null; // legacy names like INGAME_SKIES_1 belong to an older atlas layout
+        return this._dsFor('classic').images[tmap[name]] || null;
+      }
+      // seasons: seasonal themes carry real texture files under assets/seasons/images;
+      // legacy Classic themes (golden eggs) must use Classic images, never Seasons' same-named textures.
+      const own = this._dsFor('seasons').images;
+      const C = window.CLASSIC_DATA || {};
+      const cmap = C.textures || {};
+      if (tmap[name] && own[tmap[name]]) return own[tmap[name]];
+      if (cmap[name]) return this._dsFor('classic').images[cmap[name]] || null;
+      if (/^INGAME_(SKIES|PARALLAX|GROUNDS|PARALLAX_CRANES)/.test(name)) return null;
+      // ground tile fallback for legacy golden-egg themes
+      if (/^INGAME_THEME_GROUND_/.test(name)) {
+        const cands = Object.keys(own).filter(f => /^INGAME_THEME_GROUND_\d+\.png$/.test(f));
+        if (cands.length) return own[cands[0]];
+      }
+      const f = tmap[name] || (/\.(png|jpg)$/i.test(name) ? name : (name + '.png'));
+      return own[f] || null;
+    },
+
+    _cut(name, D) {
+      D = D || this._data();
       const e = D.sprites[name];
-      const img = this.images[e[0]];
+      const img = this._img(e[0]);
       if (!img) { this.missing.add(name); return null; }
       const w = Math.max(1, e[3] | 0), h = Math.max(1, e[4] | 0);
       const c = document.createElement('canvas');
@@ -115,7 +188,7 @@
         if (ax > 65530 || ax > w + 50 || ax < -50) ax = w / 2;
         if (ay > 65530 || ay > h + 50 || ay < -50) ay = h / 2;
       } else {
-        // Classic KA3D sprites use raw signed pivots (negative pivots anchor overlays/composites);
+        // KA3D sprites use raw signed pivots (negative pivots anchor overlays/composites);
         // only the 16-bit -1 sentinel falls back to center.
         if (ax > 65530) ax = w / 2;
         if (ay > 65530) ay = h / 2;
@@ -123,8 +196,8 @@
       return { canvas: c, ax: ax, ay: ay, w: w, h: h };
     },
 
-    _compose(name) {
-      const D = this._data();
+    _compose(name, D) {
+      D = D || this._data();
       const parts = D.comps[name];
       let minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
       const pieces = [];
@@ -152,18 +225,19 @@
     getSprite(name) {
       if (!name) return null;
       if (this.spriteCache.has(name)) return this.spriteCache.get(name);
-      const D = this._data();
-      let res = null;
-      if (D.sprites && D.sprites[name]) res = this._cut(name);
-      else if (D.comps && D.comps[name]) {
-        if (this.compCache.has(name)) return this.compCache.get(name);
-        res = this._compose(name);
-        this.compCache.set(name, res);
-      } else {
+      const res = this._resolve(name);
+      let out = null;
+      if (!res) {
         this.missing.add(name);
+      } else if (res.kind === 's') {
+        out = this._cut(name, res.D);
+      } else {
+        if (this.compCache.has(name)) return this.compCache.get(name);
+        out = this._compose(name, res.D);
+        this.compCache.set(name, out);
       }
-      this.spriteCache.set(name, res);
-      return res;
+      this.spriteCache.set(name, out);
+      return out;
     },
 
     /* Draw a sprite so its anchor lands at (sx, sy); angle in radians (canvas clockwise). */
@@ -175,7 +249,6 @@
       const prevAlpha = hasAlpha ? ctx.globalAlpha : 1;
       if (hasAlpha) ctx.globalAlpha = alpha;
       if (!angle) {
-        // fast path: axis-aligned drawImage without save/restore
         ctx.drawImage(r.canvas, sx - r.ax * scale, sy - r.ay * scale, r.w * scale, r.h * scale);
       } else {
         ctx.save();

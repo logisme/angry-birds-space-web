@@ -3,7 +3,7 @@
    real level files, official block/bird/pig definitions, materials and theme art. */
 (function () {
   'use strict';
-  const CD = window.CLASSIC_DATA;
+  const CD = new Proxy({}, { get: function (t, p) { const d = window.ACTIVE_CD || window.CLASSIC_DATA || {}; return d[p]; } });
   const Bank = window.SpriteBank;
   const Sound = window.Sound;
   const { Engine, Bodies, Body, Composite, Events } = window.Box2D;
@@ -141,17 +141,18 @@
         if (!lay) continue;
         const r = this.layerSprite(lay);
         if (!r) continue;
-        const dw = r.w * (lay.sc || 1);
+        const scF = lay.sc || 1;
+        const dw = r.w * scF;
         if (dw < 8) continue;
-        const baseX = -r.ax * (lay.sc || 1);
-        let x0 = ((baseX % dw) + dw) % dw - dw;
+        const baseX = -r.ax * scF;
+        let x0 = ((baseX % dw) + dw) % dw;
+        x0 += Math.floor((left - x0) / dw) * dw - dw;
         // align each strip to world y = 0: fg[0] = underground dirt + grass fringe (top fringe at ground line),
         // fg[1..] = grass blades strip (pivot near its bottom, blades rise above the ground line)
-        let topY = -r.ay * (lay.sc || 1);
-        if (li === 0) topY -= 5 * (lay.sc || 1);
+        let topY = -r.ay * scF;
+        if (li === 0) topY -= 5 * scF;
         for (let x = x0; x < right + dw; x += dw) {
-          if (x + dw < left) continue;
-          ctx.drawImage(r.canvas, x, topY, r.w * (lay.sc || 1), r.h * (lay.sc || 1));
+          ctx.drawImage(r.canvas, x, topY, r.w * scF, r.h * scF);
         }
       }
       ctx.restore();
@@ -238,10 +239,10 @@
     s2w(sx, sy) { return [(sx - W / 2) / this.cam.zoom + this.cam.x + this.panX, (sy - H / 2) / this.cam.zoom + this.cam.y + this.panY]; }
 
     /* ---------------------------------------------------------- definitions */
-    _matProps(defn) {
+    _matProps(defn, o) {
       const matName = defn.materialName || defn.material || '';
       const mat = CD.materials[matName] || {};
-      let strength = num(defn.strength, 0) || num(mat.strength, 0) || 20;
+      let strength = (o && o.strength !== undefined && o.strength !== null && +o.strength > 0) ? +o.strength : (num(defn.strength, 0) || num(mat.strength, 0) || 20);
       const defence = (defn.defence !== undefined) ? num(defn.defence, 0) : num(mat.defence, 0);
       const rawDensity = (defn.density !== undefined) ? defn.density : mat.density;
       const zeroDensity = (rawDensity !== undefined && rawDensity !== null && +rawDensity === 0);
@@ -474,7 +475,7 @@
     }
 
     _addPig(name, o, defn, wx, wy, a) {
-      const mp = this._matProps(defn);
+      const mp = this._matProps(defn, o);
       const spr = defn.sprite || name;
       const r = num(defn.radius, 0) * PTW || (Bank.getSprite(spr) ? Math.min(Bank.getSprite(spr).w, Bank.getSprite(spr).h) * 0.5 : 20);
       const hp = Math.max(1, num(defn.strength, 0) || mp.strength);
@@ -495,7 +496,7 @@
     }
 
     _addBlock(name, o, defn, wx, wy, a) {
-      const mp = this._matProps(defn);
+      const mp = this._matProps(defn, o);
       const matName = mp.matName;
       const staticMat = (matName === 'immovable' || matName === 'staticGround' || matName === 'immovableFragile' || matName === 'decoration' || matName === 'clouds');
       const isStatic = mp.zeroDensity || staticMat || matName === 'immovableRubber';
@@ -1070,7 +1071,7 @@
       const wx = p.x, wy = p.y;
       const vel = b.body.velocity;
       const sdef = b.extra && b.extra.sounds ? b.extra.sounds : defn;
-      if (sp === 'PUFFER' && !b.inflated) {
+      if ((sp === 'PUFFER' || sp === 'GLOBE') && !b.inflated) {
         // Orange bird (GlobeBird): first tap inflates, second bursts
         b.inflated = true;
         const baseR = num(defn.radius, 0.85);
@@ -1084,7 +1085,7 @@
       Sound.sfx(sdef.specialSound || defn.specialSound || '', 0.45);
       if (sp === 'BOMB') {
         this._explodeAt(wx, wy, Object.assign({ explosionRadius: 8, explosionDamage: 200, explosionDamageRadius: 4, explosionForce: 22000 }, defn), b);
-      } else if (sp === 'CLUSTER_BOMB') {
+      } else if (sp === 'CLUSTER_BOMB' || sp === 'CLUSTER_BOMB_EXPLODE') {
         const speed = Math.max(Math.hypot(vel.x, vel.y), 4);
         const ang = Math.atan2(vel.y, vel.x);
         const clones = [];
@@ -1152,7 +1153,7 @@
           this._wake(ent);
           Body.setVelocity(body, { x: body.velocity.x, y: body.velocity.y - 5.5 });
         }
-      } else if (sp === 'PUFFER') {
+      } else if (sp === 'PUFFER' || sp === 'GLOBE') {
         const g2 = { explosionRadius: 8, explosionDamage: 0, explosionDamageRadius: 1, explosionForce: 45000 };
         this._explodeAt(wx, wy, g2, b);
       } else {
@@ -1813,7 +1814,7 @@
       // bird ability hint while flying
       if (this.state === 'flying' && this.activeBird && !this.activeBird.used) {
         const sp = this.activeBird.specialty;
-        const hints = { BOMB: '点击引爆!', CLUSTER_BOMB: '点击分裂!', BOOST: '点击加速!', GRENADE: '点击投蛋!', BOOMERANG: '点击回旋!', SOUND: '点击冲击波!', BUBBLES: '点击泡泡!', PUFFER: this.activeBird.inflated ? '再点一下爆破!' : '点击充气!' };
+        const hints = { BOMB: '点击引爆!', CLUSTER_BOMB: '点击分裂!', CLUSTER_BOMB_EXPLODE: '点击分裂!', BOOST: '点击加速!', GRENADE: '点击投蛋!', BOOMERANG: '点击回旋!', SOUND: '点击冲击波!', BUBBLES: '点击泡泡!', PUFFER: this.activeBird.inflated ? '再点一下爆破!' : '点击充气!', GLOBE: this.activeBird.inflated ? '再点一下爆破!' : '点击充气!' };
         const hint = hints[sp];
         if (hint) {
           ctx.save();
