@@ -50,19 +50,23 @@
       return new Promise((resolve) => {
         if (!list.length) { resolve(); return; }
         list.forEach((tex) => {
-          const img = new Image();
-          img.onload = () => {
-            ds.images[tex] = img;
+          let tries = 0;
+          const finish = () => {
             done++;
             if (onProgress) onProgress(done / list.length);
             if (done === list.length) resolve();
           };
-          img.onerror = () => {
-            done++;
-            if (onProgress) onProgress(done / list.length);
-            if (done === list.length) resolve();
+          const loadOne = () => {
+            const img = new Image();
+            img.onload = () => { ds.images[tex] = img; finish(); };
+            img.onerror = () => {
+              // transient connection refusals (e.g. single-threaded dev servers under burst load): retry a few times
+              if (++tries <= 3) setTimeout(loadOne, 220 * tries);
+              else finish();
+            };
+            img.src = root + tex;
           };
-          img.src = root + tex;
+          loadOne();
         });
       });
     },
@@ -111,18 +115,11 @@
       });
     },
 
-    /* Resolve image (with Classic / Space fallback for Seasons). */
-    _img(tex) {
+    /* Image lookup in the dataset that OWNS the sprite definition (never mix same-named sheets across games). */
+    _imgFor(D, tex) {
       if (!tex) return null;
-      const cur = this._dsFor(this.mode).images;
-      if (cur[tex]) return cur[tex];
-      if (this.mode !== 'space') {
-        const cm = this._dsFor('classic').images;
-        if (cm[tex]) return cm[tex];
-        const sm = this._dsFor('seasons').images;
-        if (sm[tex]) return sm[tex];
-      }
-      return null;
+      const mode = (D === window.SEASONS_DATA) ? 'seasons' : ((D === window.CLASSIC_DATA) ? 'classic' : ((D === window.GAME_DATA) ? 'space' : this.mode));
+      return this._dsFor(mode).images[tex] || null;
     },
 
     _resolve(name) {
@@ -164,10 +161,11 @@
       if (tmap[name] && own[tmap[name]]) return own[tmap[name]];
       if (cmap[name]) return this._dsFor('classic').images[cmap[name]] || null;
       if (/^INGAME_(SKIES|PARALLAX|GROUNDS|PARALLAX_CRANES)/.test(name)) return null;
-      // ground tile fallback for legacy golden-egg themes
-      if (/^INGAME_THEME_GROUND_/.test(name)) {
-        const cands = Object.keys(own).filter(f => /^INGAME_THEME_GROUND_\d+\.png$/.test(f));
-        if (cands.length) return own[cands[0]];
+      // ground tile fallback for legacy golden-egg themes (map missing indices onto shipped ground tiles)
+      if (/^INGAME_THEME_GROUND_\d+$/.test(name)) {
+        const idx = parseInt(name.replace('INGAME_THEME_GROUND_', ''), 10) || 1;
+        const cands = Object.keys(own).filter(f => /^INGAME_THEME_GROUND_\d+\.png$/.test(f)).sort((a, b) => parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10));
+        if (cands.length) return own[cands[(idx - 1) % cands.length]];
       }
       const f = tmap[name] || (/\.(png|jpg)$/i.test(name) ? name : (name + '.png'));
       return own[f] || null;
@@ -176,7 +174,7 @@
     _cut(name, D) {
       D = D || this._data();
       const e = D.sprites[name];
-      const img = this._img(e[0]);
+      const img = this._imgFor(D, e[0]);
       if (!img) { this.missing.add(name); return null; }
       const w = Math.max(1, e[3] | 0), h = Math.max(1, e[4] | 0);
       const c = document.createElement('canvas');
@@ -203,7 +201,8 @@
       const pieces = [];
       for (const p of parts) {
         const pn = p[0], dx = p[1], dy = p[2];
-        const r = this.getSprite(pn);
+        // resolve parts inside the comp's own dataset first so cross-dataset fallback never mixes art
+        const r = (D.sprites && D.sprites[pn]) ? this._cut(pn, D) : this.getSprite(pn);
         if (!r) continue;
         const px = dx - r.ax, py = dy - r.ay;
         pieces.push([r, px, py]);

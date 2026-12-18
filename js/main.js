@@ -448,10 +448,38 @@
       if (this.screen === 'game' && this.game) this.game.pointerUp(x, y, ev.button);
     });
     c.addEventListener('wheel', (ev) => {
+      const dir = ev.deltaY > 0 ? 1 : -1;
       if (this.screen === 'game' && this.game) {
         const [x, y] = this._pos(ev);
         this.game.wheel(ev.deltaY, x, y);
-      } else { this.scroll = Math.max(0, Math.min(this.maxScroll, this.scroll + ev.deltaY * 0.7)); }
+        ev.preventDefault();
+        return;
+      }
+      // throttle page-flip wheels (trackpads fire dozens of events per swipe)
+      const now = Date.now();
+      if (now - (this._lastWheelAt || 0) < 140) { ev.preventDefault(); return; }
+      this._lastWheelAt = now;
+      if (this.screen === 'menu' && this._switchWelcome) {
+        this._switchWelcome(this.welcome.idx + dir, true);
+      } else if (this.screen === 'story' && this._flipStory) {
+        this._flipStory(dir);
+      } else if (this.screen === 'bridge' && this._bridgeWheel) {
+        this._bridgeWheel(dir);
+      } else if (this.screen === 'comic') {
+        if (dir > 0) this._comicAdvance();
+      } else if (this.screen === 'c_levels' && this._flipClassicLevels) {
+        this._flipClassicLevels(dir);
+      } else if (this.screen === 's_levels' && this._flipSeasonsLevels) {
+        this._flipSeasonsLevels(dir);
+      } else if (this.screen === 'levels') {
+        this._lvMove(dir);
+      } else if (this.screen === 'episodes') {
+        this._epMove(dir);
+      } else if (this.screen === 'codex' && this._codexFlip) {
+        this._codexFlip(dir);
+      } else {
+        this.scroll = Math.max(0, Math.min(this.maxScroll, this.scroll + ev.deltaY * 0.7));
+      }
       ev.preventDefault();
     }, { passive: false });
     c.addEventListener('contextmenu', (ev) => ev.preventDefault());
@@ -464,6 +492,10 @@
       }
       if (this.screen === 'cutscene' || this.screen === 'bridge') {
         if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'Escape') { this._advanceStoryOverlay(); ev.preventDefault(); }
+        return;
+      }
+      if (this.screen === 'codex') {
+        if (ev.key === 'Escape' || ev.key === 'Backspace' || ev.key === ' ' || ev.key === 'Enter') { if (this._codexBack) this._codexBack(); ev.preventDefault(); }
         return;
       }
       if (this.screen === 'menu' && this.quitConfirm) {
@@ -617,6 +649,10 @@
         return;
       }
     }
+    if (this.storyFlow && this._storyChainNext) {
+      const sid = this._stageIdOfChapter && this._stageIdOfChapter('space', ch);
+      if (sid) { this._storyChainNext(sid); return; }
+    }
     this.backToLevels();
   };
 
@@ -641,7 +677,7 @@
     this.game = null;
   };
   App.prototype.showMenu = function () {
-    this.screen = 'menu'; this.game = null; this.menuPanel = null;
+    this.screen = 'menu'; this.game = null; this.menuPanel = null; this.storyFlow = false;
     this.quitConfirm = false; this.quitConfirmed = false;
     if (this.welcome) { this.welcome.t = 0; this.welcome.fade = 1; }
     if (this._applyWelcomeSlide) this._applyWelcomeSlide();
@@ -650,6 +686,7 @@
   };
   App.prototype._openEpisodes = function (focusId) {
     if (this._setDataset) this._setDataset('space');
+    this.storyFlow = false;
     this.screen = 'episodes';
     this.menuPanel = null; this.quitConfirm = false;
     this.chapterId = focusId || null;
@@ -661,8 +698,9 @@
     this._fadeIn();
     Sound.playMusic('AB_space_theme');
   };
-  App.prototype._openLevels = function (chapterId) {
+  App.prototype._openLevels = function (chapterId, fromStory) {
     if (this._setDataset) this._setDataset('space');
+    if (typeof fromStory === 'boolean') this.storyFlow = fromStory;
     this.screen = 'levels';
     this.chapterId = chapterId;
     this.scroll = 0;
@@ -735,6 +773,7 @@
   /* --------------------------------------------------------------- update */
   App.prototype.update = function (dt) {
     this.time += dt;
+    if (this.codexTutorial) this.codexTutorial.t += dt;
     if (this.fade > 0) this.fade = Math.max(0, this.fade - dt);
     if (this.screen === 'cutscene') { if (this.cutscene) this.cutscene.update(dt); return; }
     if (this.screen === 'bridge') { if (this._updateBridge) this._updateBridge(dt); return; }
@@ -857,7 +896,9 @@
     else if (this.screen === 'c_levels') { if (this._drawClassicLevels) this._drawClassicLevels(ctx); }
     else if (this.screen === 's_episodes') { if (this._drawSeasonsEpisodes) this._drawSeasonsEpisodes(ctx); }
     else if (this.screen === 's_levels') { if (this._drawSeasonsLevels) this._drawSeasonsLevels(ctx); }
+    else if (this.screen === 'codex') { if (this._drawCodex) this._drawCodex(ctx); }
     else this._drawLevels(ctx);
+    if ((this.screen === 'episodes' || this.screen === 'levels') && this._codexStoryPills) this._codexStoryPills(ctx, true);
     this._drawFade(ctx);
   };
 

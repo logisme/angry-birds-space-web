@@ -230,8 +230,71 @@
       this._byName = {};
       this._fuse = null;
       this._hintT = 0;
+      this.tutorial = null;
       this._build();
       this._warmup();
+      this._maybeTutorial(this.activeBird);
+    }
+
+    /* Official first-show tutorial cards (TUTORIAL_RED/BLUE/YELLOW/BLACK/WHITE/BOOMERANG/BIG_BROTHER/PUFFER). */
+    _maybeTutorial(bird) {
+      if (!bird || this.tutorial || !this.app || !this.app._needsBirdTutorial) return;
+      if (this.app.noTutorials) return;
+      const map = { RedBird: 'TUTORIAL_RED', SmallBlueBird: 'TUTORIAL_BLUE', YellowBird: 'TUTORIAL_YELLOW', BlackBird: 'TUTORIAL_BLACK',
+        BasicBird2: 'TUTORIAL_WHITE', BoomerangBird: 'TUTORIAL_BOOMERANG', RedBigBird: 'TUTORIAL_BIG_BROTHER', GlobeBird: 'TUTORIAL_PUFFER' };
+      const comp = map[bird.defName];
+      if (!comp || !Bank.has(comp)) return;
+      const kind = (this.meta && this.meta.kind) || 'classic';
+      if (!this.app._needsBirdTutorial(kind, bird.defName)) return;
+      this.app._markBirdTutorial(kind, bird.defName);
+      this.tutorial = { comp: comp, bird: bird.defName, t: 0 };
+      Sound.stopMusic && Sound.stopMusic();
+    }
+    _dismissTutorial() {
+      if (!this.tutorial) return;
+      this.tutorial = null;
+      Sound.sfx('menu_select', 0.35);
+      const th = (this.theme || {});
+      if (th.music) Sound.playMusic(th.music);
+    }
+    _drawTutorialOverlay(ctx) {
+      const t = this.tutorial;
+      if (!t) return;
+      const r = Bank.getSprite(t.comp);
+      if (!r) { this.tutorial = null; return; }
+      const k = clamp(t.t / 0.22, 0, 1);
+      const ease = 1 - Math.pow(1 - k, 3);
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,' + (0.5 * k) + ')';
+      ctx.fillRect(0, 0, W, H);
+      const maxW = 860, maxH = 470;
+      const sc = Math.min(maxW / r.w, maxH / r.h);
+      const dw = r.w * sc, dh = r.h * sc;
+      const pw = dw + 76, ph = dh + 136;
+      const px = (W - pw) / 2, py = (H - ph) / 2 - 8;
+      ctx.translate(W / 2, H / 2);
+      const pk = 0.84 + 0.16 * ease;
+      ctx.scale(pk, pk);
+      ctx.translate(-W / 2, -H / 2);
+      // wooden panel + cream paper
+      ctx.beginPath(); window.roundRectPath(ctx, px + 8, py + 10, pw, ph, 26); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
+      ctx.beginPath(); window.roundRectPath(ctx, px, py, pw, ph, 26); ctx.fillStyle = '#8b4f1c'; ctx.fill(); ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 7; ctx.stroke();
+      ctx.beginPath(); window.roundRectPath(ctx, px + 16, py + 16, pw - 32, ph - 32, 16); ctx.fillStyle = '#fff3d6'; ctx.fill(); ctx.strokeStyle = 'rgba(90,50,15,0.55)'; ctx.lineWidth = 3; ctx.stroke();
+      // official tutorial scene art
+      ctx.drawImage(r.canvas, W / 2 - dw / 2, py + 34, dw, dh);
+      // OK button
+      const ok = Bank.getSprite('TUTORIAL_OK');
+      const bob = Math.sin(this.time * 5) * 3;
+      if (ok) {
+        const oks = 0.72;
+        ctx.drawImage(ok.canvas, px + pw - ok.w * oks - 22, py + ph - ok.h * oks - 18 + bob, ok.w * oks, ok.h * oks);
+      }
+      // tiny hint (minimal text)
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 17px "Arial Black", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = 'rgba(90,50,15,0.72)';
+      ctx.fillText('CLICK / SPACE', W / 2, py + ph - 40);
+      ctx.restore();
     }
 
     getPos(e) { if (e.body) return { x: e.body.position.x, y: e.body.position.y, ang: e.body.angle }; return { x: e.x || 0, y: e.y || 0, ang: e.ang || 0 }; }
@@ -472,6 +535,7 @@
       this.birdEnter = { t: 0, dur: 1.0, bird: nb, sx: sx, sy: sy, ex: this.sling.x, ey: this.sling.y,
         height: Math.max(0, (this.sling.y - sy) * 1.33), rot0: 0 };
       this.state = 'enter';
+      this._maybeTutorial(nb);
     }
 
     _addPig(name, o, defn, wx, wy, a) {
@@ -708,9 +772,9 @@
         const n = pair.collision.normal;
         const pa = pair.va || { x: 0, y: 0 }, pb = pair.vb || { x: 0, y: 0 };
         const dv = Math.abs((pa.x - pb.x) * n.x + (pa.y - pb.y) * n.y) * 60.0;
-        // egg grenade detonates on any contact
+        // egg grenade detonates on any contact except with the bird that dropped it
         for (const [egg, other] of [[a, b], [b, a]]) {
-          if (egg.kind === 'egg' && other.kind !== 'egg' && !egg.exploded) {
+          if (egg.kind === 'egg' && other.kind !== 'egg' && other !== egg.owner && !egg.exploded) {
             egg.exploded = true;
             const ep = this.getPos(egg);
             this.pendingExplosions.push({ x: ep.x, y: ep.y, defn: CD.blocks.EggGranade || { explosionRadius: 8, explosionForce: 15000, explosionDamage: 120, explosionDamageRadius: 4 }, source: egg, egg: true });
@@ -721,7 +785,7 @@
           if (bird.kind === 'bird' && other.kind !== 'bird' && !bird.hit) {
             bird.hit = true;
             bird._collTime = 0;
-            if (dv > 35 && bird.specialty === 'BOMB' && !bird.used && this.state === 'flying' && bird._fuse == null) bird._fuse = 0.55;
+            if (bird.specialty === 'BOMB' && !bird.used && this.state === 'flying' && bird._fuse == null && bird.body) bird._fuse = 1.5;
           }
         }
         if (dv <= 0) continue;
@@ -752,6 +816,7 @@
 
     /* Breakable welds: stress check before damage so glued structures split on heavy hits. */
     _prepareDamage(target, source, dv, impact) {
+      if (!target || target.kind === 'egg' || (source && source.kind === 'egg')) return;
       if (dv > 120) this._stressJoints(target, dv);
     }
 
@@ -775,6 +840,7 @@
 
     _applyDamage(target, source, dv, impact) {
       if (!target || !target.alive) return;
+      if (target.kind === 'egg' || (source && source.kind === 'egg')) return;
       const allowed = (target.kind === 'block' || target.kind === 'pig' || target.kind === 'egg' || (target.kind === 'static' && target.destructible));
       if (!allowed || (target.isStatic && !target.destructible)) return;
       if (dv <= 0 || !(impact > 0) || impact < 2) return;
@@ -907,7 +973,8 @@
       this._spawnParticles(wx, wy, [255, 170, 60], 22);
       this._spawnParticles(wx, wy, [255, 235, 150], 12);
       this.shake = Math.max(this.shake || 0, clamp(rad / 40, 2, 10));
-      if (!(source && source.kind === 'bird')) Sound.sfx('tnt_box_explodes', 0.6);
+      if (source && source.kind === 'egg') Sound.sfx('special_egg_explosion', 0.55);
+      else if (!(source && source.kind === 'bird')) Sound.sfx('tnt_box_explodes', 0.6);
       const bodies = this.engine.world.bodies.slice();
       const fmag = clamp(Math.abs(force) / 1400, 4, 20);
       for (const body of bodies) {
@@ -938,6 +1005,7 @@
     /* ---------------------------------------------------------------- input */
     pointerDown(sx, sy, btn) {
       this.mouse.x = sx; this.mouse.y = sy;
+      if (this.tutorial) { if (this.tutorial.t > 0.22) { this.tutorial.t = 0; this._dismissTutorial(); } return; }
       if (this.result) { this._hit(this.resultButtons, sx, sy); return; }
       if (this.paused) { this._hit(this.pauseButtons, sx, sy); return; }
       if (btn === 2 || btn === 1) {
@@ -972,11 +1040,15 @@
       if (this.dragging) { this.dragging = false; this._launch(); }
     }
     wheel(delta) {
-      if (this.paused || this.result) return;
+      if (this.paused || this.result || this.tutorial) return;
       const d = clamp(delta, -300, 300);
       this.zoomMul = clamp(this.zoomMul * Math.pow(1.12, -d / 100), 0.55, 1.55);
     }
     handleKey(k) {
+      if (this.tutorial) {
+        if (k === ' ' || k === 'Enter' || k === 'Escape') { if (this.tutorial.t > 0.2) this._dismissTutorial(); }
+        return;
+      }
       if (k === 'Escape') {
         if (this.result) { this.app.backToClassicLevels(); return; }
         this.paused = !this.paused;
@@ -1085,6 +1157,9 @@
       Sound.sfx(sdef.specialSound || defn.specialSound || '', 0.45);
       if (sp === 'BOMB') {
         this._explodeAt(wx, wy, Object.assign({ explosionRadius: 8, explosionDamage: 200, explosionDamageRadius: 4, explosionForce: 22000 }, defn), b);
+        // official: the bomb bird is removed by its own blast
+        b.used = true; b.alive = false; b.hit = true;
+        if (b.body) { try { Composite.remove(this.engine.world, b.body); } catch (e) {} b.body = null; }
       } else if (sp === 'CLUSTER_BOMB' || sp === 'CLUSTER_BOMB_EXPLODE') {
         const speed = Math.max(Math.hypot(vel.x, vel.y), 4);
         const ang = Math.atan2(vel.y, vel.x);
@@ -1105,39 +1180,42 @@
         }
         this.splitBirds = clones;
       } else if (sp === 'BOOST') {
-        const spd = Math.hypot(vel.x, vel.y);
-        if (spd > 0.5) Body.setVelocity(b.body, { x: vel.x * 2.0, y: vel.y * 2.0 });
-        this._spawnParticles(wx, wy, [255, 230, 120], 8);
-      } else if (sp === 'GRENADE') {
-        // Matilda (BasicBird2): drops an explosive egg
-        const eggDef = CD.blocks.EggGranade || {};
-        const spr = eggDef.sprite || 'EGG_GRANADE';
-        const r = 9;
-        const ent = { kind: 'egg', name: '__egg', defn: eggDef, defName: 'EggGranade', sprite: spr, material: eggDef.materialName || 'rock', radius: r, width: r * 2, height: r * 2, hp: 10, maxHp: 10, alive: true, exploded: false, score: 0, shapeKind: 'circle' };
-        const body = Bodies.circle(wx, wy + b.radius + r, r, { density: 2, friction: 0.4, restitution: 0.1 });
-        body.plugin = { ent: ent }; ent.body = body; Composite.add(this.engine.world, body);
-        Body.setVelocity(body, { x: vel.x * 0.5, y: Math.min(vel.y, 6) + 3 });
-        this.eggs.push(ent);
-        // slight upward kick for the bird
-        Body.setVelocity(b.body, { x: vel.x * 0.85, y: vel.y * 0.35 - 3 });
-      } else if (sp === 'BOOMERANG') {
-        Body.setVelocity(b.body, { x: -vel.x * 1.15, y: -Math.abs(vel.y) * 0.6 - 5 });
-      } else if (sp === 'SOUND') {
-        const R = 10 * PTW, F = 150;
-        this._spawnParticles(wx, wy, [255, 255, 255], 12);
-        for (const body of this.engine.world.bodies.slice()) {
-          const ent = body.plugin && body.plugin.ent;
-          if (!ent || ent === b || !ent.alive || ent.isStatic) continue;
-          if (ent.kind !== 'block' && ent.kind !== 'pig' && ent.kind !== 'egg') continue;
-          const dx = body.position.x - wx, dy = body.position.y - wy;
-          const d = Math.hypot(dx, dy);
-          if (d > R || d < 1e-3) continue;
-          const fall = 1 - d / R;
-          Body.setVelocity(body, { x: body.velocity.x + (dx / d) * clamp(F * 0.06, 2, 10) * fall, y: body.velocity.y + (dy / d) * clamp(F * 0.06, 2, 10) * fall });
-          this._damage(ent, F * 0.2 * fall, b);
+        // official: impulse along current velocity with boostForce (-925 * 0.05 * mass -> +46.25 units/s)
+        const vi = { x: vel.x * 60, y: vel.y * 60 };
+        const spd = Math.hypot(vi.x, vi.y);
+        if (spd > 1) {
+          const add = 46.25 * PTW; // 925 px/s
+          Body.setVelocity(b.body, { x: (vi.x + vi.x / spd * add) / 60, y: (vi.y + vi.y / spd * add) / 60 });
         }
+        b.boostSprite = 'BIRD_YELLOW_SPECIAL';
+        this._spawnParticles(wx, wy, [255, 230, 120], 10);
+        this.trailPts.push({ x: wx, y: wy });
+      } else if (sp === 'GRENADE') {
+        // Matilda (BasicBird2): drops one explosive egg (official: radius = bird radius, 100 units/s downward)
+        const eggDef = CD.blocks.EggGranade || { explosionRadius: 10, explosionForce: 10000, explosionDamage: 400, explosionDamageRadius: 8 };
+        const r = Math.max(15, b.radius);
+        const ent = { kind: 'egg', name: '__egg', defn: eggDef, defName: 'EggGranade', sprite: 'DROPPABLE_EGG', material: 'immovable', radius: r, width: r * 2, height: r * 2, hp: 1e9, maxHp: 1e9, alive: true, exploded: false, score: 0, shapeKind: 'circle', owner: b, timer: 5.0 };
+        const body = Bodies.circle(wx, wy + b.radius * 2, r, { density: b.density, friction: b.friction, restitution: b.restitution, angle: p.ang });
+        body.plugin = { ent: ent }; ent.body = body; ent.isStatic = false; Composite.add(this.engine.world, body);
+        Body.setVelocity(body, { x: 0, y: 100 * PTW / 60 });
+        this.eggs.push(ent);
+        b.eggSprite = 'BIRD_GREEN_SPECIAL';
+        // official small forward/upward impulse for the bird
+        Body.setVelocity(b.body, { x: (vel.x * 60 + 37) / 60, y: (vel.y * 60 - 74) / 60 });
+      } else if (sp === 'BOOMERANG') {
+        // official boomerang physics: constant horizontal acceleration -2.5*vx0 and upward lift while falling
+        const vx = vel.x * 60, vy = vel.y * 60;
+        const vxu = vx / PTW, vyu = vy / PTW;
+        b.boomerang = true; b.boomT = 0;
+        b.boomAX = -2.5 * vx; // px/s^2
+        const yCoeff = (Math.abs(vxu) > 1e-3) ? Math.max(0, 2 - Math.min(Math.abs(vyu / vxu), 2)) : 0;
+        b.boomAY = -350 * yCoeff; // px/s^2 (upward while falling)
+        b.boomSprite = 'BIRD_BOOMERANG_SPECIAL';
+      } else if (sp === 'SOUND') {
+        // official Seasons red bird: battle cry (audio only, no physics push)
         this.rings = this.rings || [];
-        this.rings.push({ x: wx, y: wy, r: R, t: 0 });
+        this.rings.push({ x: wx, y: wy, r: 5 * PTW, t: 0 });
+        this._spawnParticles(wx, wy, [255, 255, 255], 6);
       } else if (sp === 'BUBBLES') {
         // Pink bird: inflates nearby pigs/blocks with floaty bubbles for 3s
         const R = 7 * PTW;
@@ -1165,6 +1243,19 @@
     /* --------------------------------------------------------------- update */
     update(dt) {
       this.time += dt;
+      if (this.tutorial) { this.tutorial.t += dt; return; }
+      // boomerang bird (official): constant horizontal acceleration + lift while falling + spin
+      for (const fb of [this.activeBird].concat(this.splitBirds || [])) {
+        if (!fb || !fb.boomerang || !fb.body || !fb.alive) continue;
+        const vi = { x: fb.body.velocity.x * 60, y: fb.body.velocity.y * 60 };
+        let nvx = vi.x, nvy = vi.y;
+        if (vi.x >= -1000 && vi.x <= 1000) nvx = vi.x + fb.boomAX * dt;
+        if (vi.y > 100) nvy = vi.y + fb.boomAY * dt;
+        Body.setVelocity(fb.body, { x: nvx / 60, y: nvy / 60 });
+        const wMax = 20 / 60;
+        const cur = fb.body.angularVelocity;
+        if (cur < wMax) Body.setAngularVelocity(fb.body, Math.min(wMax, cur + (20 * dt) / 60));
+      }
       // bird-to-slingshot entry animation (official 1s arc + 2pi spin)
       if (this.state === 'enter' && this.birdEnter) {
         const e = this.birdEnter;
@@ -1213,6 +1304,18 @@
       Engine.update(this.engine, 1000 / 60);
       this._updateJoints(Math.min(dt, 0.05));
       this._drainExplosions();
+      // egg grenades: 5s fuse / detonate when timer expires
+      for (const egg of this.eggs.slice()) {
+        if (!egg.alive || egg.exploded) continue;
+        egg.timer -= dt;
+        if (egg.timer <= 0) {
+          egg.exploded = true;
+          const ep = this.getPos(egg);
+          this.pendingExplosions.push({ x: ep.x, y: ep.y, defn: egg.defn || CD.blocks.EggGranade || {}, source: egg, egg: true });
+          this._destroy(egg, null);
+          this._drainExplosions();
+        }
+      }
       // record flight trail
       if (this.state === 'flying' && this.activeBird && this.activeBird.body) {
         const p = this.getPos(this.activeBird);
@@ -1348,7 +1451,15 @@
         for (const nb of this.splitBirds) if (nb.body) { try { Composite.remove(this.engine.world, nb.body); } catch (e) {} }
         this.splitBirds = [];
       }
-      for (const egg of this.eggs) { if (egg.body) { try { Composite.remove(this.engine.world, egg.body); } catch (e) {} } }
+      for (const egg of this.eggs) {
+        if (egg && egg.alive && !egg.exploded) {
+          egg.exploded = true;
+          const ep = this.getPos(egg);
+          this.pendingExplosions.push({ x: ep.x, y: ep.y, defn: egg.defn || CD.blocks.EggGranade || {}, source: egg, egg: true });
+          this._destroy(egg, null);
+        }
+      }
+      this._drainExplosions();
       this.eggs = [];
       const used = this.activeBird;
       if (used) { used.resting = true; if (used.body && offscreen) { try { Composite.remove(this.engine.world, used.body); } catch (e) {} used.body = null; } }
@@ -1560,12 +1671,25 @@
           return;
         }
       }
-      if (b.hit && !b._launched) sprName = b.defn.spriteCollision || sprName;
+      if (b.eggSprite && Bank.has(b.eggSprite)) {
+        sprName = b.eggSprite;
+        if (spd > 30) ang = Math.atan2(vel.y, vel.x);
+      } else if (b.boostSprite && Bank.has(b.boostSprite)) {
+        sprName = b.boostSprite;
+        ang = Math.atan2(vel.y, vel.x);
+      } else if (b.boomerang && b.boomSprite && Bank.has(b.boomSprite)) {
+        sprName = b.boomSprite;
+        ang = p.ang; // spin driven by boomerang angular velocity
+      } else if (b._fuse != null && !b.used && b.specialty === 'BOMB') {
+        const fs = b._fuse > 1.0 ? 'BIRD_GREY_1' : (b._fuse > 0.45 ? 'BIRD_GREY_2' : 'BIRD_GREY_3');
+        sprName = Bank.has(fs) ? fs : (b.defn.spriteCollision || sprName);
+        if (spd > 30) ang = Math.atan2(vel.y, vel.x);
+      } else if (b.hit && !b._launched) sprName = b.defn.spriteCollision || sprName;
       else if (b.hit) sprName = b.defn.spriteCollision || sprName;
       else if (b.defn.spriteFlying) sprName = b.defn.spriteFlying;
       const r = Bank.getSprite(sprName);
       if (!r) return;
-      if (spd > 40 && !b.hit) {
+      if (spd > 40 && !b.hit && !b.boomerang) {
         ang = Math.atan2(vel.y, vel.x);
       }
       const k = this._birdScale(b, sprName);
@@ -1603,6 +1727,8 @@
       if (this.pauseT > 0.01) this._drawPause(ctx);
       // result overlay
       if (this.result) this._drawResult(ctx);
+      // bird first-show tutorial overlay
+      if (this.tutorial) this._drawTutorialOverlay(ctx);
     }
 
     /* Draws everything except backdrop & ground (kept separate so pan/zoom applies uniformly). */
@@ -1678,9 +1804,11 @@
       for (const egg of this.eggs) {
         if (!egg.alive || !egg.body) continue;
         const sp = this.w2s(egg.body.position.x, egg.body.position.y);
-        const r = Bank.getSprite(egg.sprite);
-        if (r) this._drawSpriteCentered(ctx, r, sp[0], sp[1], egg.body.angle, cam.zoom, 0.95);
-        else { ctx.fillStyle = '#fff8e0'; ctx.beginPath(); ctx.arc(sp[0], sp[1], egg.radius * cam.zoom, 0, 6.28); ctx.fill(); }
+        const r = Bank.getSprite(egg.sprite || 'DROPPABLE_EGG');
+        if (r) {
+          const k = (egg.radius * 2.25) / Math.max(r.w, r.h);
+          this._drawSpriteCentered(ctx, r, sp[0], sp[1], egg.body.angle, cam.zoom, k);
+        } else { ctx.fillStyle = '#fff8e0'; ctx.beginPath(); ctx.arc(sp[0], sp[1], egg.radius * cam.zoom, 0, 6.28); ctx.fill(); }
       }
       for (const b of this.birds.concat(this.splitBirds || [])) {
         if (b && b.body && b.alive) this._drawFlyingBird(ctx, b);
