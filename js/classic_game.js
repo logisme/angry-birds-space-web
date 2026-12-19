@@ -36,6 +36,23 @@
      Classic theme art helpers shared by gameplay, menus and cutscenes. */
   function normLayer(lay) {
     if (Array.isArray(lay)) {
+      const len = lay.length;
+      if (len >= 8) {
+        // Rio 2.2.0 extended theme layer: [atlas, sprite|frames[], parallax, scale, extra, repeat, offsetX, offsetY, ...]
+        return {
+          rioExt: true, tex: '', spr: lay[1],
+          f: num(lay[2], 0), sc: num(lay[3], 1) || 1, extra: lay[4],
+          repeat: lay[5] !== false, ox: num(lay[6], 0), oy: num(lay[7], 0),
+          animFps: len >= 10 ? num(lay[8], 0) : 0, animDur: len >= 10 ? num(lay[9], 0) : 0,
+          corner: !!lay[10]
+        };
+      }
+      if (len === 7) {
+        return { rioExt: true, tex: '', spr: lay[1], f: num(lay[2], 0), sc: num(lay[3], 1) || 1, repeat: !!lay[5], ox: num(lay[6], 0), oy: 0 };
+      }
+      if (len === 5) {
+        return { rioExt: true, tex: '', spr: lay[1], f: num(lay[2], 0), sc: num(lay[3], 1) || 1, repeat: true, ox: 0, oy: num(lay[4], 0) };
+      }
       return { tex: lay[0] || '', spr: lay[1] || '', f: num(lay[2], 0), sc: num(lay[3], 1) || 1, yoff: 0 };
     }
     if (lay && typeof lay === 'object') {
@@ -94,28 +111,175 @@
       if (typeof layers === 'object') return Object.keys(layers).map(k => layers[k]);
       return [];
     },
+    /* Resolve a layer's sprite: handles single names, sprite arrays (animated frames / variants),
+       and a couple of official alias fallbacks for sparse Star Wars theme tables. */
+    _layerSpriteFor(lay, layerIdx, time) {
+      const sp = lay.sprite;
+      if (Array.isArray(sp)) {
+        const frames = sp.filter(x => typeof x === 'string' && x);
+        if (!frames.length) return null;
+        let idx = 0;
+        if (frames.length > 1) {
+          if (lay.animationSpeed !== undefined || lay.spawnInterval !== undefined) {
+            const spd = Math.abs(num(lay.animationSpeed, 0));
+            const fps = spd > 0 ? Math.max(0.25, spd * 10) : 2.2;
+            idx = Math.floor((time || 0) * fps + layerIdx * 1.7) % frames.length;
+          } else {
+            idx = layerIdx % frames.length;
+          }
+        }
+        this._lastSpriteName = frames[idx];
+        return Bank.getSprite(frames[idx]);
+      }
+      if (typeof sp !== 'string' || !sp) return null;
+      let nm = sp;
+      let r = Bank.getSprite(nm);
+      if (!r) {
+        if (sp === 'THEME_DAGOBAH_HIGH_ORBIT_PLANET') { nm = 'THEME_DAGOBAH_HIGH_ORBIT_PLANET_RESCALED'; r = Bank.getSprite(nm); }
+      }
+      this._lastSpriteName = r ? nm : '';
+      return r;
+    },
+    /* Tint an arbitrary resolved sprite with a solid colour (used for mask/silhouette theme layers). */
+    _tintedResult(r, name, col) {
+      const key = 'r|' + (name || '') + '|' + col.r + ',' + col.g + ',' + col.b;
+      if (this._tintCache[key] !== undefined) return this._tintCache[key];
+      const c = document.createElement('canvas'); c.width = r.w; c.height = r.h; const cx = c.getContext('2d');
+      cx.drawImage(r.canvas, 0, 0); cx.globalCompositeOperation = 'source-in';
+      cx.fillStyle = colStr(col, 1); cx.fillRect(0, 0, r.w, r.h);
+      const out = { canvas: c, ax: r.ax, ay: r.ay, w: r.w, h: r.h };
+      this._tintCache[key] = out; return out;
+    },
+    /* Heuristic: is this sprite a flat white/grey silhouette mask (meant to be tinted by the theme)? */
+    _looksLikeMask(r) {
+      this._maskStatCache = this._maskStatCache || {};
+      const key = (r.canvas.width) + 'x' + (r.canvas.height) + '|' + r.w + 'x' + r.h;
+      if (this._maskStatCache[key] !== undefined) return this._maskStatCache[key];
+      let isMask = false;
+      try {
+        const c = document.createElement('canvas'); c.width = Math.min(64, r.w); c.height = Math.min(64, r.h); const cx = c.getContext('2d');
+        cx.drawImage(r.canvas, 0, 0, c.width, c.height);
+        const d = cx.getImageData(0, 0, c.width, c.height).data;
+        let n = 0, colored = 0, lum = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 40) continue;
+          n++; const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+          if (mx - mn > 40) colored++; lum += (mx + mn) / 2;
+        }
+        if (n > 10) isMask = (colored / n) < 0.12 && (lum / n) > 110;
+      } catch (e) {}
+      this._maskStatCache[key] = isMask; return isMask;
+    },
+    /* Deterministic PRNG for scatter / spawner layers so scene art never flickers between frames. */
+    _seeded(seedStr) {
+      let h = 2166136261;
+      for (let i = 0; i < seedStr.length; i++) { h ^= seedStr.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+      return function () {
+        h += 0x6D2B79F5; let t = h;
+        t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    },
+    /* Star Wars "elements" layers: scatter N sprites across the sky (asteroid fields, star-destroyer fleets). */
+    _drawElements(ctx, lay, o) {
+      const el = lay.elements || {};
+      const sps = (el.sprites || []).filter(x => typeof x === 'string' && x);
+      if (!sps.length) return;
+      const kx = W / 1024, ky = H / 768;
+      const amount = clamp(Math.round(num(el.amount, 8)), 1, 160);
+      const scale = (num(lay.scale, 1) || 1) * (num(el.scale, 1) || 1);
+      const time = o.time || 0;
+      const velX = num(el.velX, 0);
+      const span = W + 240;
+      const rnd = this._seeded('el|' + sps[0] + '|' + amount + '|' + num(el.w, 0) + '|' + num(lay.offsetX, 0));
+      ctx.save();
+      if (lay.alpha !== undefined) ctx.globalAlpha *= clamp(num(lay.alpha, 1), 0, 1);
+      for (let i = 0; i < amount; i++) {
+        const nm = sps[Math.floor(rnd() * sps.length) % sps.length];
+        const r = Bank.getSprite(nm); if (!r) continue;
+        const baseX = rnd() * span - 120;
+        const yBand = 0.04 + rnd() * 0.62;       // upper part of the sky
+        const rot0 = el.randomRotation ? rnd() * Math.PI * 2 : 0;
+        const varS = 1 - num(el.variation, 0) * 0.45 + rnd() * num(el.variation, 0) * 0.9;
+        const depth = 0.55 + rnd() * 0.55;
+        const drift = velX * kx * time * 14 * depth;
+        let x = baseX - drift + num(lay.offsetX, 0) * kx;
+        x = ((x % span) + span) % span - 120;
+        const s = Math.max(0.05, scale * kx * varS * depth);
+        const dw = r.w * s, dh = r.h * s;
+        const y = H * yBand + num(lay.offsetY, 0) * ky;
+        ctx.save();
+        ctx.translate(x, y + Math.sin(time * 0.5 + i * 1.3) * 4);
+        if (rot0) ctx.rotate(rot0 + time * 0.04 * (i % 2 ? 1 : -1));
+        ctx.drawImage(r.canvas, -r.ax * s, -r.ay * s, dw, dh);
+        ctx.restore();
+      }
+      ctx.restore();
+    },
+    /* Star Wars II "spawnParameters" layers: rising bubble/particle emitters (e.g. Gungan underwater city). */
+    _drawSpawner(ctx, lay, o) {
+      const sp = lay.spawnParameters || {};
+      const list = (Array.isArray(lay.sprite) ? lay.sprite : [lay.sprite]).filter(x => typeof x === 'string' && x);
+      if (!list.length) return;
+      const kx = W / 1024;
+      const amount = clamp(Math.round(num(sp.amount, 10)), 1, 90);
+      const scale = (num(lay.scale, 1) || 1) * kx;
+      const time = o.time || 0;
+      const vy = Math.abs(num(lay.velY, 24)) || 24;
+      const vx = num(lay.velX, 0);
+      const alpha = lay.alpha !== undefined ? num(lay.alpha, 1) : 1;
+      const rnd = this._seeded('sp|' + list[0] + '|' + amount + '|' + num(lay.offsetX, 0));
+      ctx.save();
+      ctx.globalAlpha *= clamp(alpha, 0, 1);
+      for (let i = 0; i < amount; i++) {
+        const nm = list[Math.floor(rnd() * list.length) % list.length];
+        const r = Bank.getSprite(nm); if (!r) continue;
+        const bx = rnd() * W;
+        const phase = rnd() * (H + 160);
+        const speed = (0.5 + rnd() * 0.9) * vy * 2.2;
+        const scl = scale * (0.7 + rnd() * 0.6);
+        const dw = r.w * scl, dh = r.h * scl;
+        let y = H + 80 - ((phase + time * speed) % (H + 160));
+        let x = bx + Math.sin(time * 0.8 + i * 1.7) * 14 + vx * kx * time * 2;
+        x = ((x % (W + 80)) + (W + 80)) % (W + 80) - 40;
+        ctx.drawImage(r.canvas, x - r.ax * scl, y - r.ay * scl, dw, dh);
+      }
+      ctx.restore();
+    },
     _newLayer(ctx, lay, mode, o) {
-      if (!lay || typeof lay !== 'object' || !lay.sprite) return;
-      if (Array.isArray(lay)) return;
+      if (!lay || typeof lay !== 'object' || Array.isArray(lay)) return;
+      const hasS = !!lay.sprite && !(Array.isArray(lay.sprite) && !lay.sprite.some(x => x));
+      const r0 = hasS ? this._layerSpriteFor(lay, o.layerIdx || 0, o.time || 0) : null;
+      if (!r0) {
+        if (lay.elements && lay.elements.sprites) { this._drawElements(ctx, lay, o); return; }
+        if (lay.spawnParameters) { this._drawSpawner(ctx, lay, o); return; }
+        return;
+      }
       const kx = W / 1024, ky = H / 768; // official 1024x768 design space stretched to 16:9
-      let r = Bank.getSprite(lay.sprite);
-      if (!r) return;
       const col = lay.downFillColor;
-      const isMask = /MASK/i.test(String(lay.sprite));
-      if (isMask && col && col.r !== undefined) { r = this.tintedSprite(lay.sprite, col) || r; }
-      const sx = (lay.scaleX !== undefined) ? num(lay.scaleX, 1) : num(lay.scale, 1);
-      const sy = (lay.scaleY !== undefined) ? num(lay.scaleY, 1) : num(lay.scale, 1);
+      const isMask = !Array.isArray(lay.sprite) && /MASK/i.test(String(lay.sprite || ''));
+      let r = r0;
+      if (col && col.r !== undefined) {
+        if (isMask) r = this.tintedSprite(lay.sprite, col) || r0;
+        else if (this._looksLikeMask(r0)) r = this._tintedResult(r0, this._lastSpriteName, col) || r0;
+      }
+      const sxRaw = (lay.scaleX !== undefined) ? num(lay.scaleX, 1) : num(lay.scale, 1);
+      const syRaw = (lay.scaleY !== undefined) ? num(lay.scaleY, 1) : num(lay.scale, 1);
+      const sx = clamp(num(sxRaw, 1) || 1, 0.01, 12000);
+      const sy = clamp(num(syRaw, 1) || 1, 0.01, 12000);
       const w = r.w * sx * kx, h = r.h * sy * ky;
       if (!(w > 0.5 && h > 0.5)) return;
       const z = (lay.zDistance !== undefined) ? num(lay.zDistance, 1) : (mode === 'fg' ? 0 : 1);
-      const xm = (lay.xMult !== undefined) ? num(lay.xMult, 0) : null;
-      const par = (xm !== null) ? xm : Math.max(0, 1 - Math.min(1, Math.max(-0.5, z)));
+      const xm = (lay.xMult !== undefined && lay.xMult !== null) ? num(lay.xMult, 0) : null;
+      // explicit xMult, else 1 - z (negative factors = faster-than-camera foreground parallax)
+      const par = clamp((xm !== null) ? xm : (1 - z), -3, 3);
       const flags = Array.isArray(lay.flags) ? lay.flags : [];
       const hRep = flags.indexOf('H_REPEAT') >= 0;
       const vRep = flags.indexOf('V_REPEAT') >= 0;
       let ox = W / 2 + num(lay.offsetX, 0) * kx - o.panPx * par;
       if (lay.velX) ox -= num(lay.velX, 0) * kx * (o.time || 0) * 0.12;
       let oy = o.gy + num(lay.offsetY, 0) * ky;
+      if (lay.velY) oy += num(lay.velY, 0) * ky * (o.time || 0) * 0.12;
       const px = ox - r.ax * sx * kx, py = oy - r.ay * sy * ky;
       ctx.save();
       if (lay.alpha !== undefined) ctx.globalAlpha *= Math.max(0, Math.min(1, num(lay.alpha, 1)));
@@ -141,18 +305,77 @@
         if (uy > -4) { ctx.fillStyle = colStr(lay.upFillColor, 1); ctx.fillRect(0, 0, W, Math.min(H, uy)); }
       }
       ctx.restore();
+      // some layers combine a base sprite with a scatter of elements/particles
+      if (lay.elements && lay.elements.sprites) this._drawElements(ctx, lay, o);
     },
     _newLayersFor(ctx, theme, layers, mode, o) {
-      const list = this._layList(layers).filter(l => l && typeof l === 'object' && !Array.isArray(l) && l.sprite);
-      if (mode === 'bg') list.sort((a, b) => num(b.zDistance, 1) - num(a.zDistance, 1));
-      else list.sort((a, b) => num(b.zDistance, 0) - num(a.zDistance, 0));
-      for (const l of list) this._newLayer(ctx, l, mode, o);
+      const base = this._layList(layers).filter(l => l && typeof l === 'object' && !Array.isArray(l) && (l.sprite || (l.elements && l.elements.sprites) || l.spawnParameters));
+      const list = base.map((l, i) => ({ l: l, i: i }));
+      if (mode === 'bg') list.sort((a, b) => num(b.l.zDistance, 1) - num(a.l.zDistance, 1));
+      else list.sort((a, b) => num(b.l.zDistance, 0) - num(a.l.zDistance, 0));
+      for (const it of list) this._newLayer(ctx, it.l, mode, Object.assign({}, o, { layerIdx: it.i }));
     },
     _isGroundLayer(l) {
       if (!l || typeof l !== 'object' || Array.isArray(l) || !l.sprite) return false;
+      if (l.elements || l.spawnParameters) return false;
       const z = num(l.zDistance, 0);
       if (z < -0.001) return false;
       return !!(l.downFillColor || /GROUND/i.test(String(l.sprite)) || (Array.isArray(l.flags) && l.flags.indexOf('H_REPEAT') >= 0));
+    },
+    /* ---------------- Rio extended layer helpers (full-colour art, animated frame arrays, repeat/offset) ---------- */
+    _rioSprite(lay, time) {
+      let spr = lay.spr;
+      if (Array.isArray(spr)) {
+        const frames = spr.filter(x => typeof x === 'string' && x);
+        if (!frames.length) return null;
+        let idx = 0;
+        if (frames.length > 1) {
+          const fps = lay.animFps ? Math.max(0.2, lay.animFps) : 6;
+          idx = Math.floor((time || 0) * fps) % frames.length;
+        }
+        spr = frames[idx];
+      }
+      if (!spr) return null;
+      return this.layerSprite({ spr: spr, tex: '' });
+    },
+    _rioExtBg(ctx, lay, camX, gy, time) {
+      const r = this._rioSprite(lay, time); if (!r) return;
+      const ds = H / 768, kx = W / 1024;
+      const s = lay.sc * ds;
+      const dw = r.w * s, dh = r.h * s;
+      if (dw < 4 || dh < 4) return;
+      const shift = camX * lay.f * 0.6;
+      const x = W / 2 + (lay.ox || 0) * kx - r.ax * s - shift;
+      const y = gy + 6 + (lay.oy || 0) * ds - r.ay * s;
+      if (lay.corner) return;
+      if (lay.repeat) {
+        let x0 = ((x % dw) + dw) % dw; if (x0 > 0) x0 -= dw;
+        for (; x0 < W + 2; x0 += dw) ctx.drawImage(r.canvas, x0, y, dw, dh);
+      } else {
+        ctx.drawImage(r.canvas, x, y, dw, dh);
+      }
+    },
+    _rioExtFg(ctx, lay, camX, gy, time) {
+      const r = this._rioSprite(lay, time); if (!r) return;
+      const ds = H / 768, kx = W / 1024;
+      const s = lay.sc * ds;
+      const dw = r.w * s, dh = r.h * s;
+      if (dw < 4 || dh < 4) return;
+      if (lay.corner) {
+        const ox = lay.ox < 0 ? -dw * 0.22 : W - dw * 0.78;
+        const oy = lay.oy < 0 ? -dh * 0.22 : H - dh * 0.78;
+        ctx.drawImage(r.canvas, ox, oy, dw, dh);
+        return;
+      }
+      const shift = camX * lay.f * 0.6;
+      const x = W / 2 + (lay.ox || 0) * kx - r.ax * s - shift;
+      const y = gy + 6 + (lay.oy || 0) * ds - r.ay * s;
+      if (lay.repeat) {
+        let x0 = ((x % dw) + dw) % dw; if (x0 > 0) x0 -= dw;
+        for (; x0 < W + 2; x0 += dw) ctx.drawImage(r.canvas, x0, y, dw, dh);
+      } else {
+        ctx.drawImage(r.canvas, x, y, dw, dh);
+      }
     },
     /* Draws the Classic theme backdrop: sky gradient + parallax layers.
        opts: {camX, camY, zoom, groundY (screen y of world ground), time, tint} */
@@ -181,6 +404,7 @@
       for (const raw of list) {
         const lay = normLayer(raw);
         if (!lay) continue;
+        if (lay.rioExt) { this._rioExtBg(ctx, lay, camX, gy, (opts && opts.time) || 0); continue; }
         const r = this.layerSprite(lay);
         if (!r) continue;
         const s = lay.sc * ds;
@@ -250,11 +474,13 @@
       ctx.save();
       ctx.translate(W / 2 - cx * zoom, H / 2 - cy * zoom);
       ctx.scale(zoom, zoom);
+      const rioFgExt = [];
       for (let li = 0; li < fgList.length; li++) {
         const raw = fgList[li];
         if (this._isNewTheme(theme) && !Array.isArray(raw)) continue;
         const lay = normLayer(raw);
         if (!lay) continue;
+        if (lay.rioExt) { rioFgExt.push(lay); continue; }
         const r = this.layerSprite(lay);
         if (!r) continue;
         const scF = lay.sc || 1;
@@ -272,6 +498,12 @@
         }
       }
       ctx.restore();
+      // Rio extended foreground layers (screen-space parallax, animated frames, corner foliage)
+      if (rioFgExt.length) {
+        ctx.save();
+        for (const l of rioFgExt) this._rioExtFg(ctx, l, cx, gy, (cam && cam.time) || 0);
+        ctx.restore();
+      }
     },
     /* Foreground overlay layers (zDistance < 0) drawn after world entities. */
     drawForeground(ctx, themeName, cam) {
@@ -280,10 +512,10 @@
       const zoom = cam.zoom, cx = cam.x, cy = cam.y;
       const gy = (0 - cy) * zoom + H / 2;
       if (gy > H + 400) return;
-      const list = this._layList(theme.fgLayers).filter(l => l && typeof l === 'object' && !Array.isArray(l) && l.sprite && num(l.zDistance, 0) < -0.001);
+      const list = this._layList(theme.fgLayers).filter(l => l && typeof l === 'object' && !Array.isArray(l) && (l.sprite || (l.elements && l.elements.sprites) || l.spawnParameters) && num(l.zDistance, 0) < -0.001);
       list.sort((a, b) => num(b.zDistance, 0) - num(a.zDistance, 0));
       ctx.save();
-      for (const l of list) this._newLayer(ctx, l, 'fg', { panPx: cx * zoom, gy: gy, time: 0, ground: true });
+      list.forEach((l, i) => this._newLayer(ctx, l, 'fg', { panPx: cx * zoom, gy: gy, time: (cam && cam.time) || 0, ground: true, layerIdx: i }));
       ctx.restore();
     },
     /* Static terrain block: sprite silhouette filled with a tiled theme texture. */
@@ -2105,11 +2337,11 @@
       const groundScr = this.w2s(0, 0)[1];
       ClassicArt.drawBackdrop(ctx, this.themeName, { camX: cam.x + this.panX, groundY: groundScr, zoom: cam.zoom, time: this.time });
       // ground using camera transform (pan-aware): temporarily fold pan into a cam copy
-      ClassicArt.drawGround(ctx, this.themeName, { x: cam.x + this.panX, y: cam.y + this.panY, zoom: cam.zoom, anchorOffsetX: 0 });
+      ClassicArt.drawGround(ctx, this.themeName, { x: cam.x + this.panX, y: cam.y + this.panY, zoom: cam.zoom, anchorOffsetX: 0, time: this.time });
       // world entities
       this._drawEntitiesOnly(ctx);
       // themed foreground layers (new KA3D theme system)
-      ClassicArt.drawForeground(ctx, this.themeName, { x: cam.x + this.panX, y: cam.y + this.panY, zoom: cam.zoom });
+      ClassicArt.drawForeground(ctx, this.themeName, { x: cam.x + this.panX, y: cam.y + this.panY, zoom: cam.zoom, time: this.time });
       // HUD (hidden while paused, matching Space)
       if (!this.paused) this._drawHud(ctx);
       // pause overlay

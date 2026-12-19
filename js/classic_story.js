@@ -878,7 +878,7 @@
     ]
   };
   BRIDGE.bridge_finale2 = {
-    issue: '#8', price: '20¢', title: 'FOREVER!', subtitle: '五部曲 · 大结局',
+    issue: '#8', price: '20¢', title: 'FOREVER!', subtitle: '六部曲 · 大结局',
     pages: [
       [
         { scene: 'allStars', bubble: { text: 'YAY!', x: 0.15, y: 0.15, tail: 'down' } },
@@ -1176,7 +1176,7 @@
       ctx.restore();
       Bridge.hills(ctx, w, h, gy, ['#6fd45a', '#3aa83a'], t, 0);
       ctx.fillStyle = '#3aa83a'; ctx.fillRect(0, gy, w, h - gy);
-      // casts from all five games
+      // casts from all six games
       const cast = [['rio', 'R2_BIRD_RED_NORMAL', 0.1, 0.2], ['seasons', 'BLOOM_RED_NORMAL', 0.21, 0.16], ['classic', 'BIRD_RED', 0.32, 0.19],
         ['space', 'BIRD_SPACE_RED_FLY_1', 0.43, 0.18], ['sw', 'BIRD_SW_RED_NORMAL', 0.54, 0.2], ['sw2', 'BIRD_SW_YODA_NORMAL', 0.65, 0.17],
         ['rio', 'R2_BIRD_YELLOW_NORMAL', 0.76, 0.16], ['sw2', 'BIRD_SW_DARTH_MAUL_NORMAL', 0.88, 0.19]];

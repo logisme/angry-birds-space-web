@@ -372,7 +372,7 @@
       ctx.drawImage(logo, W / 2 - lw / 2, 30 + Math.sin(t * 1.1) * 3, lw, lh);
       ctx.restore();
     }
-    strokeText(ctx, '疯狂戴夫的五部曲大厅', W / 2, logo ? 152 : 92, '900 46px "Microsoft YaHei", "Arial Black", sans-serif', '#fff3c8', 'rgba(40,18,6,0.92)', 12);
+    strokeText(ctx, '疯狂戴夫的六部曲大厅', W / 2, logo ? 152 : 92, '900 46px "Microsoft YaHei", "Arial Black", sans-serif', '#fff3c8', 'rgba(40,18,6,0.92)', 12);
     strokeText(ctx, 'ANGRY BIRDS 6-IN-1 COLLECTION  ·  CLASSIC × SPACE × SEASONS × RIO × STAR WARS × STAR WARS II', W / 2, logo ? 196 : 136, '900 17px "Arial Black", "Microsoft YaHei", sans-serif', '#ffe27a', 'rgba(30,14,4,0.9)', 6);
     // Dave's van (Penelope) parked on the right
     const car = HubArt.imgs.car;
@@ -416,7 +416,7 @@
     rf(ctx, -bw / 2 + 12, -bh / 2 + 10, bw - 24, 26, 14, 'rgba(255,255,255,0.36)', null, 0);
     strokeText(ctx, '点 击 进 入  ▶', 0, 4, '900 42px "Microsoft YaHei", "Arial Black", sans-serif', '#fffbe8', '#5a2a06', 10);
     ctx.restore();
-    strokeText(ctx, '点击进入后，戴夫会现身讲解玩法，完成后进入五部曲大厅', 452, 626, 'bold 16px "Microsoft YaHei", Arial, sans-serif', '#fff6dc', 'rgba(30,16,6,0.85)', 5);
+    strokeText(ctx, '点击进入后，戴夫会现身讲解玩法，完成后进入六部曲大厅', 452, 626, 'bold 16px "Microsoft YaHei", Arial, sans-serif', '#fff6dc', 'rgba(30,16,6,0.85)', 5);
     // small footer
     strokeText(ctx, '原版英文素材 · 经典 4.0.0 / 太空 1.4.1 / 四季 4.1.0 / Rio 2.2.0 / Star Wars / Star Wars II', W / 2, H - 16, 'bold 13px "Microsoft YaHei", Arial, sans-serif', 'rgba(255,248,228,0.86)', 'rgba(20,12,4,0.7)', 4);
     this.buttons.push({ x: bx - bw / 2 - 10, y: by - bh / 2 - 10, w: bw + 20, h: bh + 20, cb: () => this._startFromEntry() });
@@ -499,7 +499,7 @@
       } else {
         strokeText(ctx, 'PLANTS vs. ZOMBIES', cx, py + 70, '900 46px "Arial Black", sans-serif', '#6ec83a', '#22330f', 10);
       }
-      strokeText(ctx, '疯狂戴夫的「五部曲大厅」', cx, py + 140, '900 30px "Microsoft YaHei", sans-serif', '#7a3a10', null, 0);
+      strokeText(ctx, '疯狂戴夫的「六部曲大厅」', cx, py + 140, '900 30px "Microsoft YaHei", sans-serif', '#7a3a10', null, 0);
       // nest with eggs + sneaky pig
       ctx.strokeStyle = '#7a4a1e'; ctx.lineWidth = 9; ctx.lineCap = 'round';
       for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.ellipse(cx - 70, py + ph - 118, 140 - i * 6, 34, 0, 0.12 + i * 0.2, 0.72 + i * 0.2); ctx.stroke(); }
