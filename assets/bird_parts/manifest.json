@@ -1,0 +1,715 @@
+{
+ "RedBird": {
+  "color": "#e8402a",
+  "bodyPng": "body.png",
+  "fullPng": "full.png",
+  "eyes": {
+   "png": "eyes.png",
+   "bbox": [
+    128,
+    120,
+    80,
+    37
+   ]
+  },
+  "brows": {
+   "png": "brows.png",
+   "bbox": [
+    119,
+    98,
+    106,
+    34
+   ]
+  },
+  "beak": {
+   "png": "beak.png",
+   "bbox": [
+    142,
+    143,
+    65,
+    55
+   ],
+   "attach": [
+    178,
+    152
+   ]
+  },
+  "tail": {
+   "png": "tail.png",
+   "bbox": [
+    91,
+    18,
+    72,
+    45
+   ]
+  },
+  "fullBBox": [
+   12,
+   14,
+   216,
+   211
+  ]
+ },
+ "YellowBird": {
+  "color": "#f4c21a",
+  "bodyPng": "body.png",
+  "fullPng": "full.png",
+  "eyes": {
+   "png": "eyes.png",
+   "bbox": [
+    107,
+    145,
+    96,
+    35
+   ]
+  },
+  "brows": {
+   "png": "brows.png",
+   "bbox": [
+    96,
+    129,
+    125,
+    29
+   ]
+  },
+  "beak": {
+   "png": "beak.png",
+   "bbox": [
+    138,
+    148,
+    82,
+    56
+   ],
+   "attach": [
+    172,
+    160
+   ]
+  },
+  "tail": {
+   "png": "tail.png",
+   "bbox": [
+    70,
+    22,
+    53,
+    49
+   ]
+  },
+  "fullBBox": [
+   12,
+   19,
+   216,
+   201
+  ]
+ },
+ "SmallBlueBird": {
+  "color": "#4a9df4",
+  "bodyPng": "body.png",
+  "fullPng": "full.png",
+  "eyes": {
+   "png": "eyes.png",
+   "bbox": [
+    92,
+    63,
+    106,
+    50
+   ]
+  },
+  "brows": {
+   "png": "brows.png",
+   "bbox": [
+    90,
+    54,
+    114,
+    46
+   ]
+  },
+  "beak": {
+   "png": "beak.png",
+   "bbox": [
+    108,
+    100,
+    107,
+    63
+   ],
+   "attach": [
+    132,
+    112
+   ]
+  },
+  "tail": {
+   "png": "tail.png",
+   "bbox": [
+    96,
+    16,
+    76,
+    43
+   ]
+  },
+  "fullBBox": [
+   12,
+   15,
+   216,
+   209
+  ]
+ },
+ "BlackBird": {
+  "color": "#3a3a3a",
+  "bodyPng": "body.png",
+  "fullPng": "full.png",
+  "eyes": {
+   "png": "eyes.png",
+   "bbox": [
+    83,
+    85,
+    101,
+    32
+   ]
+  },
+  "brows": {
+   "png": "brows.png",
+   "bbox": [
+    67,
+    75,
+    128,
+    21
+   ]
+  },
+  "beak": {
+   "png": "beak.png",
+   "bbox": [
+    122,
+    108,
+    64,
+    43
+   ],
+   "attach": [
+    148,
+    120
+   ]
+  },
+  "tail": {
+   "png": "tail.png",
+   "bbox": [
+    116,
+    13,
+    35,
+    49
+   ]
+  },
+  "fullBBox": [
+   39,
+   12,
+   163,
+   216
+  ]
+ },
+ "BasicBird2": {
+  "color": "#f2ead8",
+  "bodyPng": "body.png",
+  "fullPng": "full.png",
+  "eyes": {
+   "png": "eyes.png",
+   "bbox": [
+    77,
+    84,
+    118,
+    36
+   ]
+  },
+  "brows": null,
+  "beak": {
+   "png": "beak.png",
+   "bbox": [
+    111,
+    98,
+    72,
+    75
+   ],
+   "attach": [
+    142,
+    112
+   ]
+  },
+  "tail": {
+   "png": "tail.png",
+   "bbox": [
+    109,
+    19,
+    59,
+    52
+   ]
+  },
+  "fullBBox": [
+   27,
+   12,
+   186,
+   216
+  ]
+ },
+ "BoomerangBird": {
+  "color": "#3fae4a",
+  "bodyPng": "body.png",
+  "fullPng": "full.png",
+  "eyes": {
+   "png": "eyes.png",
+   "bbox": [
+    57,
+    106,
+    43,
+    40
+   ]
+  },
+  "brows": {
+   "png": "brows.png",
+   "bbox": [
+    48,
+    92,
+    60,
+    34
+   ]
+  },
+  "beak": {
+   "png": "beak.png",
+   "bbox": [
+    96,
+    91,
+    128,
+    73
+   ],
+   "attach": [
+    106,
+    112
+   ]
+  },
+  "tail": {
+   "png": "tail.png",
+   "bbox": [
+    68,
+    57,
+    73,
+    48
+   ]
+  },
+  "fullBBox": [
+   12,
+   52,
+   216,
+   135
+  ]
+ },
+ "RedBigBird": {
+  "color": "#b23a2a",
+  "bodyPng": "body.png",
+  "fullPng": "full.png",
+  "eyes": {
+   "png": "eyes.png",
+   "bbox": [
+    125,
+    136,
+    61,
+    28
+   ]
+  },
+  "brows": {
+   "png": "brows.png",
+   "bbox": [
+    112,
+    116,
+    86,
+    34
+   ]
+  },
+  "beak": {
+   "png": "beak.png",
+   "bbox": [
+    126,
+    149,
+    69,
+    45
+   ],
+   "attach": [
+    152,
+    156
+   ]
+  },
+  "tail": {
+   "png": "tail.png",
+   "bbox": [
+    78,
+    21,
+    71,
+    36
+   ]
+  },
+  "fullBBox": [
+   12,
+   15,
+   216,
+   209
+  ]
+ },
+ "PinkBird": {
+  "color": "#ff8fc0",
+  "bodyPng": "body.png",
+  "fullPng": "full.png",
+  "eyes": {
+   "png": "eyes.png",
+   "bbox": [
+    115,
+    118,
+    102,
+    54
+   ]
+  },
+  "brows": {
+   "png": "brows.png",
+   "bbox": [
+    114,
+    112,
+    102,
+    34
+   ]
+  },
+  "beak": {
+   "png": "beak.png",
+   "bbox": [
+    159,
+    161,
+    24,
+    16
+   ],
+   "attach": [
+    168,
+    162
+   ]
+  },
+  "tail": {
+   "png": "tail.png",
+   "bbox": [
+    150,
+    47,
+    65,
+    70
+   ]
+  },
+  "fullBBox": [
+   12,
+   38,
+   216,
+   164
+  ]
+ },
+ "GlobeBird": {
+  "color": "#ff9a2a",
+  "bodyPng": "body.png",
+  "fullPng": "full.png",
+  "eyes": {
+   "png": "eyes.png",
+   "bbox": [
+    95,
+    116,
+    79,
+    45
+   ]
+  },
+  "brows": {
+   "png": "brows.png",
+   "bbox": [
+    62,
+    102,
+    132,
+    28
+   ]
+  },
+  "beak": {
+   "png": "beak.png",
+   "bbox": [
+    107,
+    142,
+    103,
+    36
+   ],
+   "attach": [
+    116,
+    142
+   ]
+  },
+  "tail": {
+   "png": "tail.png",
+   "bbox": [
+    93,
+    23,
+    68,
+    72
+   ]
+  },
+  "fullBBox": [
+   20,
+   12,
+   201,
+   216
+  ]
+ },
+ "LaserBird": {
+  "color": "#b8e84a",
+  "bodyPng": "body.png",
+  "fullPng": "full.png",
+  "eyes": {
+   "png": "eyes.png",
+   "bbox": [
+    78,
+    140,
+    150,
+    43
+   ]
+  },
+  "brows": {
+   "png": "brows.png",
+   "bbox": [
+    128,
+    98,
+    90,
+    50
+   ]
+  },
+  "beak": {
+   "png": "beak.png",
+   "bbox": [
+    158,
+    162,
+    39,
+    40
+   ],
+   "attach": [
+    172,
+    170
+   ]
+  },
+  "tail": {
+   "png": "tail.png",
+   "bbox": [
+    95,
+    37,
+    50,
+    60
+   ]
+  },
+  "fullBBox": [
+   12,
+   24,
+   216,
+   191
+  ]
+ },
+ "IceBird": {
+  "color": "#8fd8ff",
+  "bodyPng": "body.png",
+  "fullPng": "full.png",
+  "eyes": {
+   "png": "eyes.png",
+   "bbox": [
+    126,
+    119,
+    66,
+    45
+   ]
+  },
+  "brows": null,
+  "beak": {
+   "png": "beak.png",
+   "bbox": [
+    141,
+    140,
+    81,
+    35
+   ],
+   "attach": [
+    152,
+    146
+   ]
+  },
+  "tail": {
+   "png": "tail.png",
+   "bbox": [
+    92,
+    23,
+    53,
+    74
+   ]
+  },
+  "fullBBox": [
+   12,
+   20,
+   216,
+   201
+  ]
+ },
+ "BirdR2D2": {
+  "color": "#8fb8e8",
+  "bodyPng": "body.png",
+  "fullPng": "full.png",
+  "eyes": {
+   "png": "eyes.png",
+   "bbox": [
+    122,
+    22,
+    85,
+    73
+   ]
+  },
+  "brows": null,
+  "beak": null,
+  "tail": {
+   "png": "tail.png",
+   "bbox": [
+    46,
+    148,
+    71,
+    77
+   ]
+  },
+  "fullBBox": [
+   23,
+   12,
+   195,
+   216
+  ]
+ },
+ "Bird3CPO": {
+  "color": "#f0c84a",
+  "bodyPng": "body.png",
+  "fullPng": "full.png",
+  "eyes": {
+   "png": "eyes.png",
+   "bbox": [
+    106,
+    78,
+    77,
+    47
+   ]
+  },
+  "brows": null,
+  "beak": {
+   "png": "beak.png",
+   "bbox": [
+    116,
+    110,
+    66,
+    54
+   ],
+   "attach": [
+    132,
+    116
+   ]
+  },
+  "tail": {
+   "png": "tail.png",
+   "bbox": [
+    96,
+    13,
+    54,
+    42
+   ]
+  },
+  "fullBBox": [
+   29,
+   12,
+   182,
+   216
+  ]
+ },
+ "BirdQuiGon": {
+  "color": "#d8b06a",
+  "bodyPng": "body.png",
+  "fullPng": "full.png",
+  "eyes": {
+   "png": "eyes.png",
+   "bbox": [
+    98,
+    76,
+    45,
+    33
+   ]
+  },
+  "brows": {
+   "png": "brows.png",
+   "bbox": [
+    86,
+    70,
+    65,
+    24
+   ]
+  },
+  "beak": {
+   "png": "beak.png",
+   "bbox": [
+    131,
+    71,
+    82,
+    90
+   ],
+   "attach": [
+    136,
+    80
+   ]
+  },
+  "tail": {
+   "png": "tail.png",
+   "bbox": [
+    26,
+    14,
+    177,
+    214
+   ]
+  },
+  "fullBBox": [
+   22,
+   12,
+   196,
+   216
+  ]
+ },
+ "BirdYoda": {
+  "color": "#7fd45a",
+  "bodyPng": "body.png",
+  "fullPng": "full.png",
+  "eyes": {
+   "png": "eyes.png",
+   "bbox": [
+    94,
+    110,
+    85,
+    30
+   ]
+  },
+  "brows": null,
+  "beak": {
+   "png": "beak.png",
+   "bbox": [
+    116,
+    110,
+    46,
+    40
+   ],
+   "attach": [
+    128,
+    120
+   ]
+  },
+  "tail": {
+   "png": "tail.png",
+   "bbox": [
+    12,
+    95,
+    85,
+    40
+   ]
+  },
+  "fullBBox": [
+   12,
+   59,
+   216,
+   122
+  ]
+ }
+}

@@ -189,168 +189,185 @@
   };
 
   /* =====================================================================================
-     2. Unified entry — the six official welcome screens side by side (each 1/6, full width)
-        with Crazy Dave standing on the right. */
-  const BANNER_PARTS = [
-    { key: 'classic', ver: 'classic', theme: null, logo: 'MENU_LOGO', cast: [{ mode: 'classic', sprite: 'BIRD_RED' }], c1: '#ffe066', c2: '#e8841a', en: 'CLASSIC', cn: '经典原版 4.0.0' },
-    { key: 'space', ver: 'space', theme: 'theme1', logo: 'MAIN_MENU_LOGO', cast: [{ mode: 'space', sprite: 'BIRD_SPACE_RED_FLY_1' }], c1: '#8fd8ff', c2: '#2b6fe0', en: 'SPACE', cn: '太空版 1.4.1' },
-    { key: 'seasons', ver: 'seasons', theme: 'theme27', logo: 'MENU_LOGO_H', cast: [{ mode: 'seasons', sprite: 'BIRD_RED' }], c1: '#b8ffd8', c2: '#1f9a74', en: 'SEASONS', cn: '四季原版 4.1.0' },
-    { key: 'rio', ver: 'rio', theme: 'theme4', logo: 'MAIN_LOGO', cast: [{ mode: 'rio', def: 'R2_RedBird' }], c1: '#ffd27a', c2: '#e05a2a', en: 'RIO', cn: '里约大冒险 2.2.0' },
-    { key: 'sw', ver: 'sw', theme: 'theme_bespin_clouds_1', logo: 'MAIN_MENU_LOGO', cast: [{ mode: 'sw', def: 'RedBird_3' }], c1: '#ffe066', c2: '#2a8ad8', en: 'STAR WARS I', cn: '星球大战 · 原版' },
-    { key: 'sw2', ver: 'sw2', theme: 'theme_naboo_surface_2', logo: null, cast: [{ mode: 'sw2', def: 'BirdYoda' }, { mode: 'sw2', def: 'PigDarthMaul' }], c1: '#ffd0a0', c2: '#c0302a', en: 'STAR WARS II', cn: '星球大战 II · 原力双面' }
+     2. Unified entry — official Angry Birds welcome art as the full-screen background,
+        a randomly picked official title logo + "杂交版" at the top, and Crazy Dave on the right. */
+  const ENTRY_TITLES = [
+    { key: 'classic', ver: 'classic', theme: null, logo: 'MENU_LOGO', title: 'ANGRY BIRDS', cn: '经典原版', cast: [{ mode: 'classic', sprite: 'BIRD_RED' }], c1: '#ffe066', c2: '#e8841a', groundY: 0.855 },
+    { key: 'space', ver: 'space', theme: 'theme1', logo: 'MAIN_MENU_LOGO', title: 'ANGRY BIRDS SPACE', cn: '太空版', cast: [{ mode: 'space', sprite: 'BIRD_SPACE_RED_NORMAL' }], c1: '#8fd8ff', c2: '#2b6fe0', groundY: 0.84 },
+    { key: 'seasons', ver: 'seasons', theme: 'theme27', logo: 'MENU_LOGO_H', title: 'ANGRY BIRDS SEASONS', cn: '四季版', cast: [{ mode: 'seasons', sprite: 'BIRD_RED' }], c1: '#b8ffd8', c2: '#1f9a74', groundY: 0.855 },
+    { key: 'rio', ver: 'rio', theme: 'theme4', logo: 'MAIN_LOGO', title: 'ANGRY BIRDS RIO', cn: '里约版', cast: [{ mode: 'rio', def: 'R2_RedBird' }], c1: '#ffd27a', c2: '#e05a2a', groundY: 0.855 },
+    { key: 'sw', ver: 'sw', theme: 'theme_bespin_clouds_1', logo: 'MAIN_MENU_LOGO', title: 'ANGRY BIRDS STAR WARS', cn: '星球大战版', cast: [{ mode: 'sw', def: 'RedBird_3' }], c1: '#ffe066', c2: '#2a8ad8', groundY: 0.84 },
+    { key: 'sw2', ver: 'sw2', theme: 'theme_naboo_surface_2', logo: null, title: 'ANGRY BIRDS STAR WARS II', cn: '星球大战 II', cast: [{ mode: 'sw2', def: 'BirdYoda' }, { mode: 'sw2', def: 'PigDarthMaul' }], c1: '#ffd0a0', c2: '#c0302a', groundY: 0.855 }
   ];
   App.prototype._entryTheme = function (p) {
     if (p.theme) return p.theme;
     return this._hubCardTheme(p.ver);
   };
+  /* Full-resolution official welcome backdrop for the entry screen (cached per game/theme). */
+  App.prototype._entryBackdropCanvas = function (ver, theme) {
+    const key = 'bd|' + ver + '|' + (theme || '');
+    this._entryBdCache = this._entryBdCache || {};
+    if (this._entryBdCache[key]) return this._entryBdCache[key];
+    const SB = window.SpriteBank;
+    const loaded = SB && SB.loadedModes && !['classic', 'space', 'seasons'].includes(ver) ? !!SB.loadedModes[ver] : true;
+    if (!loaded) return null;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const cx = c.getContext('2d');
+    try {
+      this._withDataset(ver, () => {
+        cx.save();
+        if (ver === 'space') {
+          if (window.ThemeBG) { try { window.ThemeBG.draw(cx, theme || 'theme1', 1.2, { x: 0, y: 0 }); } catch (e) { cx.fillStyle = '#152552'; cx.fillRect(0, 0, W, H); } }
+          else { const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0b1638'); g.addColorStop(1, '#2a4a8a'); cx.fillStyle = g; cx.fillRect(0, 0, W, H); }
+        } else if (window.ClassicArt) {
+          const zoom = H / 768, gyFrac = 0.855;
+          window.ClassicArt.drawBackdrop(cx, theme, { camX: 40, groundY: H * gyFrac, zoom: zoom, time: 1.2 });
+          const camY = (H / 2 - H * gyFrac) / zoom;
+          try { window.ClassicArt.drawGround(cx, theme, { x: 40, y: camY, zoom: zoom, anchorOffsetX: 0, time: 1.2 }); } catch (e) {}
+          try { window.ClassicArt.drawForeground(cx, theme, { x: 40, y: camY, zoom: zoom, time: 1.2 }); } catch (e) {}
+        }
+        cx.restore();
+      });
+    } catch (e) {}
+    this._entryBdCache[key] = c;
+    return c;
+  };
   App.prototype._drawEntry = function (ctx) {
     const t = this.time;
-    this._drawYardBG(ctx, t);
-    const vg = ctx.createLinearGradient(0, 0, 0, H);
-    vg.addColorStop(0, 'rgba(10,18,40,0.30)'); vg.addColorStop(0.32, 'rgba(10,18,40,0.02)'); vg.addColorStop(1, 'rgba(10,18,40,0.30)');
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-    // ---------------- six-panel welcome wall layout (full width) + Dave column on the right
-    const bx = 14, by = 106, bw = 1030, bh = 454, pw = bw / 6;
-    const tcx = bx + bw / 2; // horizontal centre of the welcome wall
-    // ---------------- title row: official ANGRY BIRDS logo + 六部曲
+    if (this._entryPick === undefined) this._entryPick = Math.floor(Math.random() * ENTRY_TITLES.length);
+    const p = ENTRY_TITLES[((this._entryPick % ENTRY_TITLES.length) + ENTRY_TITLES.length) % ENTRY_TITLES.length];
+    const theme = this._entryTheme(p);
+    // ---------------- full-screen official welcome art
+    const bd = this._entryBackdropCanvas(p.ver, theme);
+    if (bd) ctx.drawImage(bd, 0, 0, W, H);
+    else this._drawYardBG(ctx, t);
+    // readability gradients
+    let gg = ctx.createLinearGradient(0, 0, 0, 190);
+    gg.addColorStop(0, 'rgba(8,12,28,0.62)'); gg.addColorStop(1, 'rgba(8,12,28,0)');
+    ctx.fillStyle = gg; ctx.fillRect(0, 0, W, 190);
+    gg = ctx.createLinearGradient(0, H - 190, 0, H);
+    gg.addColorStop(0, 'rgba(8,10,20,0)'); gg.addColorStop(1, 'rgba(8,10,20,0.62)');
+    ctx.fillStyle = gg; ctx.fillRect(0, H - 190, W, 190);
+    // comic halftone at the top corners
     ctx.save();
-    let logoR = null;
-    this._withDataset('classic', () => { const r = Bank.getSprite('MENU_LOGO'); if (r) logoR = r; });
-    let titleX0 = 0, totalW = 0;
-    const lh = 56, lw = logoR ? lh * logoR.w / logoR.h : 0;
-    const judgeW = lw + 16 + 54 * 3;
-    titleX0 = W / 2 - judgeW / 2;
+    ctx.fillStyle = 'rgba(255,255,255,0.055)';
+    for (let yy = 0; yy < 120; yy += 15) for (let xx = ((yy / 15) % 2 ? 0 : 7); xx < 300; xx += 15) { ctx.beginPath(); ctx.arc(xx, yy, 2.1, 0, 6.2832); ctx.fill(); }
+    ctx.restore();
+    // ---------------- top title: random official logo + 杂交版
+    const logoR = this._entryLogo(p);
+    const logoH = 92;
+    let lw = 0;
+    if (logoR) lw = Math.min(560, logoH * logoR.w / logoR.h);
+    else lw = 480;
+    const hybW = 250;                       // width reserved for 杂交版 stamp
+    const groupW = lw + 26 + hybW;
+    const gx = 520 - groupW / 2;           // centre the title over the left/centre stage (Dave stays right)
+    const titleY = 84;
     if (logoR) {
+      const lh = lw * logoR.h / logoR.w;
       ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 5;
-      ctx.drawImage(logoR.canvas, titleX0, 44 - lh / 2, lw, lh);
+      ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 8;
+      ctx.drawImage(logoR.canvas, gx, titleY - lh / 2, lw, lh);
       ctx.restore();
-      totalW = lw + 16;
     } else {
-      strokeText(ctx, 'ANGRY BIRDS', titleX0 + 110, 44, '900 38px "Arial Black", Impact, sans-serif', '#fff6d8', 'rgba(34,16,4,0.94)', 11, 'center');
-      totalW = 236;
+      this._hubDrawLogoOrText(ctx, p.ver, null, p.title, gx + lw / 2, titleY, lw, 82, p.c1, p.c2);
     }
-    // 六部曲 in big gold gradient
+    // 杂交版 stamp (slightly tilted, bold red/gold)
     ctx.save();
-    const tx = titleX0 + totalW + 82;
-    ctx.font = '900 54px "Microsoft YaHei", "Arial Black", sans-serif';
+    ctx.translate(gx + lw + 26 + hybW / 2, titleY + 4);
+    ctx.rotate(-0.055);
+    ctx.font = '900 66px "Microsoft YaHei", "Arial Black", sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    ctx.lineWidth = 13; ctx.strokeStyle = 'rgba(46,18,4,0.95)'; ctx.strokeText('六部曲', tx, 44);
-    const tg = ctx.createLinearGradient(0, 20, 0, 68);
-    tg.addColorStop(0, '#fff6a8'); tg.addColorStop(0.55, '#ffe14a'); tg.addColorStop(1, '#f08a1a');
-    ctx.fillStyle = tg; ctx.fillText('六部曲', tx, 44);
+    ctx.lineWidth = 16; ctx.strokeStyle = 'rgba(46,10,4,0.96)'; ctx.strokeText('杂交版', 0, 0);
+    ctx.lineWidth = 7; ctx.strokeStyle = '#ffe27a'; ctx.strokeText('杂交版', 0, 0);
+    const hg = ctx.createLinearGradient(0, -36, 0, 36);
+    hg.addColorStop(0, '#fff7a8'); hg.addColorStop(0.45, '#ffd53a'); hg.addColorStop(0.75, '#ff8a1c'); hg.addColorStop(1, '#e33a1c');
+    ctx.fillStyle = hg; ctx.fillText('杂交版', 0, 0);
     ctx.restore();
-    ctx.restore();
-    strokeText(ctx, 'CLASSIC  ·  SPACE  ·  SEASONS  ·  RIO  ·  STAR WARS I  ·  STAR WARS II   —   原版合集大厅', W / 2, 90, '900 16px "Arial Black", "Microsoft YaHei", sans-serif', '#ffe27a', 'rgba(28,12,4,0.92)', 6);
-    // ---------------- six-panel composite welcome wall (each part 1/6)
-    rf(ctx, bx + 7, by + 10, bw, bh, 22, 'rgba(0,0,0,0.42)', null, 0);
-    rf(ctx, bx - 8, by - 8, bw + 16, bh + 16, 26, '#2a1a0c', '#f0c060', 5);
+    // subtitle ribbon
+    const subTxt = p.cn + '  ·  ' + p.title + '  —  六部曲合集 · 官方欢迎画';
+    const sy = 166;
     ctx.save();
-    rr(ctx, bx, by, bw, bh, 16); ctx.clip();
-    for (let i = 0; i < BANNER_PARTS.length; i++) {
-      const p = BANNER_PARTS[i];
-      const px = bx + i * pw;
-      ctx.save();
-      rr(ctx, px, by, pw + 1, bh, 0); ctx.clip();
-      const theme = this._entryTheme(p);
-      const mc = this._miniCanvas(p.ver, theme);
-      drawCover(ctx, mc, px, by, pw, bh);
-      // light tint + comic shade at bottom
-      ctx.fillStyle = 'rgba(12,10,26,0.14)'; ctx.fillRect(px, by, pw, bh);
-      // top shade for the logo
-      const tg2 = ctx.createLinearGradient(0, by, 0, by + 150);
-      tg2.addColorStop(0, 'rgba(8,6,16,0.42)'); tg2.addColorStop(1, 'rgba(8,6,16,0)');
-      ctx.fillStyle = tg2; ctx.fillRect(px, by, pw, 150);
-      const sg = ctx.createLinearGradient(0, by + bh * 0.56, 0, by + bh);
-      sg.addColorStop(0, 'rgba(10,8,20,0)'); sg.addColorStop(1, 'rgba(10,8,20,0.84)');
-      ctx.fillStyle = sg; ctx.fillRect(px, by, pw, bh);
-      // halftone dots for comic feel
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      for (let yy = by; yy < by + bh * 0.5; yy += 16) for (let xx = px + ((yy / 16) % 2 ? 0 : 8); xx < px + pw; xx += 16) { ctx.beginPath(); ctx.arc(xx, yy, 2.2, 0, 6.2832); ctx.fill(); }
-      const midX = px + pw / 2;
-      // logo / title
-      if (p.key === 'sw2') {
-        strokeText(ctx, 'ANGRY BIRDS', midX, by + 86, '900 12px "Arial Black", sans-serif', '#ffd47a', 'rgba(16,8,4,0.92)', 4);
-        this._hubDrawLogoOrText(ctx, 'sw2', null, 'STAR WARS II', midX, by + 128, pw - 22, 46, '#ffe08a', '#c0302a');
-      } else {
-        this._hubDrawLogoOrText(ctx, p.ver, p.logo, 'ANGRY BIRDS ' + p.en, midX, by + 122, pw - 22, 64, p.c1, p.c2);
-      }
-      // cast characters
-      const cast = p.cast || [];
-      const castSprites = [];
-      for (const c of cast) {
-        let nm = c.sprite || null;
-        if (!nm && c.def && this._verDefSprite) nm = this._verDefSprite(c.mode, c.def);
-        castSprites.push({ mode: c.mode, name: nm });
-      }
-      if (castSprites.length === 1) {
-        const sp = castSprites[0];
-        if (sp.name) {
-          ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.26)';
-          ctx.beginPath(); ctx.ellipse(midX, by + 336, 40, 9, 0, 0, 6.2832); ctx.fill(); ctx.restore();
-          this._hubDrawSpriteFit(ctx, sp.mode, sp.name, midX, by + 274 + Math.sin(t * 2.0 + i * 0.8) * 4, 104);
-        }
-      } else if (castSprites.length >= 2) {
-        const two = castSprites.slice(0, 2);
-        ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.26)';
-        ctx.beginPath(); ctx.ellipse(midX, by + 332, 54, 9, 0, 0, 6.2832); ctx.fill(); ctx.restore();
-        if (two[0].name) this._hubDrawSpriteFit(ctx, two[0].mode, two[0].name, midX - 36, by + 286 + Math.sin(t * 2.2) * 3, 68);
-        if (two[1].name) this._hubDrawSpriteFit(ctx, two[1].mode, two[1].name, midX + 36, by + 290 + Math.sin(t * 2.2 + 1.1) * 3, 72);
-      }
-      // part label strip
-      ctx.fillStyle = 'rgba(18,10,4,0.78)'; ctx.fillRect(px, by + bh - 76, pw, 76);
-      ctx.fillStyle = 'rgba(255,215,130,0.35)'; ctx.fillRect(px, by + bh - 76, pw, 2);
-      strokeText(ctx, p.en, midX, by + bh - 52, '900 17px "Arial Black", Impact, sans-serif', '#fff3cf', 'rgba(12,6,2,0.9)', 5);
-      strokeText(ctx, p.cn, midX, by + bh - 26, 'bold 12.5px "Microsoft YaHei", sans-serif', '#ffd47a', 'rgba(12,6,2,0.85)', 4);
-      ctx.restore();
-    }
-    // dividers between the six welcome strips
-    for (let i = 1; i < BANNER_PARTS.length; i++) {
-      const dx = bx + i * pw;
-      ctx.fillStyle = 'rgba(20,12,4,0.92)'; ctx.fillRect(dx - 3, by, 6, bh);
-      ctx.fillStyle = 'rgba(255,220,140,0.78)'; ctx.fillRect(dx - 1, by, 2, bh);
-    }
+    ctx.font = '900 17px "Microsoft YaHei", "Arial Black", sans-serif';
+    const sw2 = Math.min(660, ctx.measureText(subTxt).width + 54);
+    rf(ctx, 520 - sw2 / 2, sy - 19, sw2, 38, 19, 'rgba(24,12,6,0.78)', 'rgba(255,214,120,0.7)', 2);
+    strokeText(ctx, subTxt, 520, sy + 1, '900 17px "Microsoft YaHei", "Arial Black", sans-serif', '#ffe9b8', null, 0);
     ctx.restore();
-    rf(ctx, bx, by, bw, bh, 16, null, 'rgba(255,226,150,0.75)', 3);
-    // ---------------- Crazy Dave standing on the right (official PvZ reanim, cleanly grounded)
-    const daveX = 1160, daveFoot = 698, daveS = 0.46;
+    // ---------------- official cast character(s) on the welcome ground (left/centre)
+    const casts = (p.cast || []).map(c => {
+      let nm = c.sprite || null;
+      if (!nm && c.def && this._verDefSprite) nm = this._verDefSprite(c.mode, c.def);
+      return { mode: c.mode, name: nm };
+    });
+    const groundSy = H * (p.groundY || 0.855);
+    const castX = 208, castY = groundSy - 6;
     ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,0.26)';
-    ctx.beginPath(); ctx.ellipse(daveX, daveFoot - 8, 88, 15, 0, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath(); ctx.ellipse(castX, castY, 112, 18, 0, 0, 6.2832); ctx.fill();
+    ctx.restore();
+    if (casts.length === 1 && casts[0].name) {
+      this._hubDrawSpriteFit(ctx, casts[0].mode, casts[0].name, castX, castY - 90 + Math.sin(t * 2.0) * 6, 186);
+    } else if (casts.length >= 2) {
+      if (casts[0].name) this._hubDrawSpriteFit(ctx, casts[0].mode, casts[0].name, castX - 72, castY - 78 + Math.sin(t * 2.1) * 5, 132);
+      if (casts[1].name) this._hubDrawSpriteFit(ctx, casts[1].mode, casts[1].name, castX + 76, castY - 84 + Math.sin(t * 2.1 + 1.1) * 5, 142);
+    }
+    // whole screen starts the game (added before the pills/button so those stay clickable on top)
+    this.buttons.push({ x: 0, y: 0, w: W, h: H, cb: () => this._startFromEntry() });
+    // official game pills (all six included, picked one highlighted)
+    const pillY = 214;
+    for (let i = 0; i < ENTRY_TITLES.length; i++) {
+      const it = ENTRY_TITLES[i];
+      const on = it.key === p.key;
+      const bx = 36 + i * 112, bw = 104, bh = 32;
+      rf(ctx, bx, pillY, bw, bh, 16, on ? '#ffd23a' : 'rgba(22,12,6,0.62)', on ? '#3b1e0a' : 'rgba(255,220,150,0.5)', on ? 3 : 2);
+      strokeText(ctx, it.cn, bx + bw / 2, pillY + bh / 2 + 1, '900 14px "Microsoft YaHei", sans-serif', on ? '#3a1c06' : '#ffe9c8', null, 0);
+      if (!on) this.buttons.push({ x: bx, y: pillY, w: bw, h: bh, cb: () => { this._entryPick = i; this._entryBdCache = {}; Sound.sfx('menu_select', 0.26); } });
+    }
+    strokeText(ctx, '点击上方版本可切换本次随机标题', 36, pillY + 46, 'bold 12px "Microsoft YaHei", sans-serif', 'rgba(255,245,220,0.85)', 'rgba(20,10,4,0.75)', 4, 'left');
+    // ---------------- Crazy Dave standing on the right (official reanim, fixed top-left matrix)
+    const daveX = 1160, daveFoot = 698, daveS = 0.45;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(daveX, daveFoot - 6, 84, 15, 0, 0, 6.2832); ctx.fill();
     ctx.restore();
     const dt = t % 9;
     const anim = dt < 4.6 ? 'idle' : (dt < 5.2 ? 'blink' : (dt < 6.9 ? 'blahblah' : 'smalltalk'));
     if (window.DaveArt && window.DaveArt.ready) window.DaveArt.draw(ctx, daveX, daveFoot, daveS, anim, t, {});
-    // speech bubble above Dave (self-drawn comic style, tail points at Dave's head, no overlap)
-    const bxc = 1048, byc = 162, bww = 228, bhh = 88;
+    // speech bubble above Dave (tail points at his head, nothing overlaps)
+    const bxc = 1046, byc = 158, bww = 232, bhh = 90;
     rf(ctx, bxc + 4, byc + 5, bww, bhh, 24, 'rgba(0,0,0,0.3)', null, 0);
     ctx.save(); ctx.fillStyle = '#fffaf0';
-    ctx.beginPath(); ctx.moveTo(bxc + 152, byc + bhh - 4); ctx.lineTo(bxc + 168, byc + bhh + 44); ctx.lineTo(bxc + 190, byc + bhh - 5); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#2e1a08'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(bxc + 152, byc + bhh - 4); ctx.lineTo(bxc + 168, byc + bhh + 44); ctx.lineTo(bxc + 190, byc + bhh - 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bxc + 148, byc + bhh - 4); ctx.lineTo(bxc + 164, byc + bhh + 44); ctx.lineTo(bxc + 188, byc + bhh - 5); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#2e1a08'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(bxc + 148, byc + bhh - 4); ctx.lineTo(bxc + 164, byc + bhh + 44); ctx.lineTo(bxc + 188, byc + bhh - 5); ctx.stroke();
     ctx.restore();
     rf(ctx, bxc, byc, bww, bhh, 24, '#fffaf0', '#2e1a08', 5);
     strokeText(ctx, '嘿！我是疯狂戴夫！', bxc + bww / 2, byc + 30, '900 20px "Microsoft YaHei", "Arial Black", sans-serif', '#4a2c0e', null, 0);
     strokeText(ctx, '点「点击进入」，我来带路！', bxc + bww / 2, byc + 62, 'bold 14px "Microsoft YaHei", sans-serif', '#6a4420', null, 0);
     // name tag under Dave's feet
-    rf(ctx, daveX - 76, 696, 152, 22, 10, 'rgba(28,16,8,0.78)', 'rgba(255,220,150,0.55)', 2);
+    rf(ctx, daveX - 76, 696, 152, 22, 10, 'rgba(28,16,8,0.8)', 'rgba(255,220,150,0.55)', 2);
     strokeText(ctx, '疯狂戴夫 · CRAZY DAVE', daveX, 708, '900 11px "Arial Black", "Microsoft YaHei", sans-serif', '#ffe27a', null, 0);
-    // ---------------- start button (below the welcome wall)
-    const cx = tcx, cy = 626, wdt = 356, hgt = 66;
+    // ---------------- start button + hint (bottom-left/centre, clear of the cast sprite)
+    const cx = 566, cy = 636, wdt = 372, hgt = 70;
     const hov = this._mx >= cx - wdt / 2 && this._mx <= cx + wdt / 2 && this._my >= cy - hgt / 2 && this._my <= cy + hgt / 2;
     const pulse = 1 + 0.022 * Math.sin(t * 3.4) + (hov ? 0.04 : 0);
     ctx.save();
     ctx.translate(cx, cy); ctx.scale(pulse, pulse);
-    rf(ctx, -wdt / 2 + 5, -hgt / 2 + 8, wdt, hgt, 24, 'rgba(0,0,0,0.4)', null, 0);
+    rf(ctx, -wdt / 2 + 5, -hgt / 2 + 8, wdt, hgt, 26, 'rgba(0,0,0,0.42)', null, 0);
     const g = ctx.createLinearGradient(0, -hgt / 2, 0, hgt / 2);
     g.addColorStop(0, hov ? '#ffe86a' : '#ffd84a'); g.addColorStop(1, hov ? '#f09a24' : '#e8841a');
-    rf(ctx, -wdt / 2, -hgt / 2, wdt, hgt, 24, g, '#4a2408', 7);
-    rf(ctx, -wdt / 2 + 12, -hgt / 2 + 8, wdt - 24, 17, 9, 'rgba(255,255,255,0.38)', null, 0);
-    strokeText(ctx, '点 击 进 入  ▶', 0, 3, '900 32px "Microsoft YaHei", "Arial Black", sans-serif', '#fffbe8', '#5a2a06', 8);
+    rf(ctx, -wdt / 2, -hgt / 2, wdt, hgt, 26, g, '#4a2408', 7);
+    rf(ctx, -wdt / 2 + 12, -hgt / 2 + 9, wdt - 24, 19, 10, 'rgba(255,255,255,0.38)', null, 0);
+    strokeText(ctx, '点 击 进 入  ▶', 0, 4, '900 32px "Microsoft YaHei", "Arial Black", sans-serif', '#fffbe8', '#5a2a06', 8);
     ctx.restore();
-    strokeText(ctx, '点击进入 → 戴夫现身教学 → 进入六部曲大厅（六部原版 · 联动篇章 · 图鉴 · 孵化实验室）', tcx, 700, 'bold 13px "Microsoft YaHei", Arial, sans-serif', '#fff6dc', 'rgba(24,12,4,0.84)', 5);
-    // whole screen clickable + button (last = topmost)
-    this.buttons.push({ x: 0, y: 0, w: W, h: H, cb: () => this._startFromEntry() });
+    strokeText(ctx, '点击进入 → 戴夫现身教学 → 进入六部曲大厅（六部原版 · 联动篇章 · 图鉴 · 孵化实验室）', cx, 692, 'bold 13px "Microsoft YaHei", Arial, sans-serif', '#fff6dc', 'rgba(24,12,4,0.86)', 5);
+    // start button clickable area (topmost)
     this.buttons.push({ x: cx - wdt / 2 - 8, y: cy - hgt / 2 - 8, w: wdt + 16, h: hgt + 16, cb: () => this._startFromEntry() });
+  };
+  App.prototype._entryLogo = function (p) {
+    if (!p.logo) return null;
+    let r = null;
+    this._withDataset(p.ver, () => { if (Bank.has(p.logo)) r = Bank.getSprite(p.logo); });
+    return r;
   };
 
   /* =====================================================================================
@@ -464,7 +481,7 @@
       } catch (e) {}
       const wps = ['hammer', 'bomb', 'laser', 'boomerang', 'shield'];
       for (let i = 0; i < wps.length; i++) if (this._drawLabWeapon) this._drawLabWeapon(ctx, wps[i], cx + 110 + (i % 3) * 54, py + 286 + ((i / 3) | 0) * 52, 0.48);
-      strokeText(ctx, '公鸟 + 母鸟 → 孵出子代：AI 立绘 · 继承技能与属性 · 可装配武器', cx + 100, py + ph - 26, 'bold 16px "Microsoft YaHei", sans-serif', '#8a5a2a', null, 0);
+      strokeText(ctx, '公鸟 + 母鸟 → 孵出子代：官方素材拼接种鸟 · 继承技能与属性 · 可装配武器', cx + 100, py + ph - 26, 'bold 16px "Microsoft YaHei", sans-serif', '#8a5a2a', null, 0);
     } else {
       strokeText(ctx, '六个世界 · 一个大厅', cx, py + 70, '900 34px "Microsoft YaHei", "Arial Black", sans-serif', '#7a3a10', null, 0);
       const names = [['CLASSIC', '#ffd84a'], ['SPACE', '#8fd0ff'], ['SEASONS', '#b8ffd8'], ['RIO', '#ffd27a'], ['STAR WARS', '#ffe066'], ['STAR WARS II', '#ffb0a0']];
@@ -686,7 +703,8 @@
     this._setDataset('classic'); window.ACTIVE_CD = window.CLASSIC_DATA;
     Sound.stopMusic(); Sound.playMusic('title_theme');
     this.screen = 'codex'; this.game = null; this.menuPanel = null; this.quitConfirm = false;
-    this.codexTab = (tab === 'pigs') ? 'pigs' : 'birds';
+    this.codexTab = (tab === 'pigs') ? 'pigs' : (tab === 'hybrids' ? 'hybrids' : 'birds');
+    if (this.codexHybrid === undefined) this.codexHybrid = 0;
     this.codexPage = 0; this.codexTutorial = null;
     if (this.codexSpecies === undefined || this.codexSpecies >= BIRD_SPECIES.length) this.codexSpecies = 0;
     if (this.codexVer === undefined) this.codexVer = null;
@@ -709,30 +727,200 @@
       const n = 10; const pages = Math.max(1, Math.ceil(n / 8));
       this.codexPage = ((this.codexPage || 0) + dir + pages) % pages; Sound.sfx('menu_select', 0.2); return;
     }
+    if (this.codexTab === 'hybrids') {
+      const hs = (this._ranchLoad().birds || []).filter(b => b.ai);
+      if (hs.length) { this.codexHybrid = ((this.codexHybrid || 0) + dir + hs.length) % hs.length; Sound.sfx('menu_select', 0.24); }
+      return;
+    }
     const n = BIRD_SPECIES.length;
     this.codexSpecies = ((this.codexSpecies || 0) + dir + n) % n;
     this.codexVer = null;
     Sound.sfx('menu_select', 0.24);
   };
+  /* Shared codex tab bar: 小鸟 / 猪猪 / 杂交小鸟 */
+  App.prototype._codexTabs = function (ctx) {
+    const tabY = 47;
+    const tabBtn = (cx, label, key) => {
+      const active = this.codexTab === key;
+      const hov = Math.abs(this._mx - cx) < 58 && Math.abs(this._my - tabY) < 24;
+      rf(ctx, cx - 55 + 2, tabY - 20 + 4, 110, 40, 20, 'rgba(0,0,0,0.3)', null, 0);
+      rf(ctx, cx - 55, tabY - 20, 110, 40, 20, active ? '#ffd23a' : (hov ? '#8a5a2a' : '#6d3a16'), '#3b1e0a', 4);
+      strokeText(ctx, label, cx, tabY + 1, '900 19px "Microsoft YaHei", "Arial Black", sans-serif', active ? '#4a2405' : '#ffe9b8', null, 0);
+      if (!this.codexTutorial) this.buttons.push({ x: cx - 59, y: tabY - 24, w: 118, h: 48, cb: () => { if (this.codexTab !== key) { this.codexTab = key; this.codexPage = 0; Sound.sfx('menu_select', 0.3); } } });
+    };
+    tabBtn(W - 350, '小鸟', 'birds');
+    tabBtn(W - 226, '猪猪', 'pigs');
+    tabBtn(W - 102, '杂交', 'hybrids');
+  };
+  /* 杂交小鸟图鉴：展示鸟舍中所有培育出的杂交种（原版素材拼接种鸟立绘 + 父母/代数/技能/武器/属性） */
+  App.prototype._drawCodexHybrids = function (ctx) {
+    const t = this.time;
+    this._drawYardBG(ctx, t, { dim: 0.62 });
+    this._drawVignette(ctx, 0.44, 0.5);
+    this._drawRibbon(ctx, '图鉴 · CODEX', '杂交小鸟图鉴');
+    this._codexTabs(ctx);
+    const r = this._ranchLoad();
+    const hs = (r.birds || []).filter(b => b.ai);
+    const sl = window.HYB_SPECIAL_LABEL || {};
+    const wl = window.HYB_WEAPON_LABEL || {};
+    // left list
+    const lx = 28, ly = 86, lw = 268, lh = 506, rowH = 54;
+    rf(ctx, lx + 5, ly + 7, lw, lh, 20, 'rgba(0,0,0,0.4)', null, 0);
+    rf(ctx, lx, ly, lw, lh, 20, 'rgba(38,24,14,0.92)', 'rgba(240,192,96,0.75)', 4);
+    ctx.save();
+    rr(ctx, lx + 8, ly + 8, lw - 16, lh - 16, 14); ctx.clip();
+    if (!hs.length) {
+      strokeText(ctx, '还没有杂交小鸟', lx + lw / 2, ly + 120, '900 18px "Microsoft YaHei", sans-serif', '#ffe9c8', null, 0);
+      strokeText(ctx, '去孵化实验室配对吧！', lx + lw / 2, ly + 150, 'bold 14px "Microsoft YaHei", sans-serif', '#c9a878', null, 0);
+    } else {
+      const si = clamp(this.codexHybrid || 0, 0, hs.length - 1); this.codexHybrid = si;
+      const maxRows = Math.floor((lh - 20) / rowH);
+      const start = Math.max(0, Math.min(si - Math.floor(maxRows / 2), Math.max(0, hs.length - maxRows)));
+      for (let k = 0; k < maxRows && start + k < hs.length; k++) {
+        const i = start + k; const b = hs[i];
+        const y = ly + 10 + k * rowH;
+        const sel = i === si;
+        const hov = this._mx >= lx + 10 && this._mx <= lx + lw - 10 && this._my >= y && this._my <= y + rowH - 4;
+        rf(ctx, lx + 10, y, lw - 20, rowH - 4, 12, sel ? '#ffd23a' : (hov ? 'rgba(255,225,170,0.2)' : 'rgba(255,255,255,0.06)'), sel ? '#3b1e0a' : 'rgba(120,80,40,0.4)', sel ? 3 : 1);
+        const sn = this._ensureHybridSprite(b); const spr = sn ? Bank.getSprite(sn) : null;
+        if (spr) {
+          ctx.save(); ctx.beginPath(); ctx.arc(lx + 38, y + (rowH - 4) / 2, 20, 0, 6.2832); ctx.fillStyle = b.mutate ? '#6a4a9a' : '#e8c890'; ctx.fill(); ctx.clip();
+          const k2 = 42 / Math.max(spr.w, spr.h);
+          ctx.drawImage(spr.canvas, lx + 38 - spr.w * k2 / 2, y + (rowH - 4) / 2 - spr.h * k2 / 2, spr.w * k2, spr.h * k2);
+          ctx.restore();
+        }
+        ctx.save();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.font = (sel ? '900 16px' : 'bold 15px') + ' "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = sel ? '#3a1c06' : '#ffe9c8';
+        ctx.fillText(b.cn, lx + 64, y + 18);
+        ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = sel ? '#5a3208' : '#c9a878';
+        ctx.fillText((b.gender === 'F' ? '♀' : '♂') + ' · 第 ' + (b.gen || 1) + ' 代' + (b.mutate ? ' · 变异' : ''), lx + 64, y + 37);
+        ctx.restore();
+        this.buttons.push({ x: lx + 10, y: y, w: lw - 20, h: rowH - 4, cb: () => { if (this.codexHybrid !== i) { this.codexHybrid = i; Sound.sfx('menu_select', 0.24); } } });
+      }
+    }
+    ctx.restore();
+    // detail panel
+    const dx = 304, dy = 86, dw = 948, dh = 506;
+    rf(ctx, dx + 6, dy + 8, dw, dh, 22, 'rgba(0,0,0,0.42)', null, 0);
+    rf(ctx, dx, dy, dw, dh, 22, '#f6e9cd', '#6a3c14', 6);
+    rf(ctx, dx + 8, dy + 8, dw - 16, dh - 16, 16, null, 'rgba(140,90,35,0.4)', 3);
+    if (!hs.length) {
+      strokeText(ctx, '杂交小鸟图鉴', dx + dw / 2, dy + 120, '900 32px "Microsoft YaHei", "Arial Black", sans-serif', '#5a2f0e', null, 0);
+      strokeText(ctx, '在孵化实验室里选一只 ♂ 公鸟和一只 ♀ 母鸟，就能孵出继承父母特征的新品种！', dx + dw / 2, dy + 176, 'bold 17px "Microsoft YaHei", sans-serif', '#7a5220', null, 0);
+      strokeText(ctx, '每只杂交鸟都会收录进这里，可查看它的父母、代数、必杀技、武器与属性。', dx + dw / 2, dy + 210, 'bold 15px "Microsoft YaHei", sans-serif', '#8a6238', null, 0);
+      const bx = dx + dw / 2 - 150, by = dy + 270, bw2 = 300, bh2 = 58;
+      const hov = this._mx >= bx && this._mx <= bx + bw2 && this._my >= by && this._my <= by + bh2;
+      rf(ctx, bx + 3, by + 4, bw2, bh2, 18, 'rgba(0,0,0,0.25)', null, 0);
+      rf(ctx, bx, by, bw2, bh2, 18, hov ? '#ffe86a' : '#ffd84a', '#4a2408', 4);
+      strokeText(ctx, '去孵化实验室培育 ▶', bx + bw2 / 2, by + bh2 / 2 + 1, '900 21px "Microsoft YaHei", sans-serif', '#3a1c06', null, 0);
+      this.buttons.push({ x: bx, y: by, w: bw2, h: bh2, cb: () => { Sound.sfx('menu_select', 0.3); this._openLab(); } });
+    } else {
+      const si = clamp(this.codexHybrid || 0, 0, hs.length - 1);
+      const b = hs[si];
+      // header
+      ctx.save();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.font = '900 30px "Microsoft YaHei", "Arial Black", sans-serif';
+      ctx.fillStyle = '#5a2f0e'; ctx.fillText(b.cn, dx + 30, dy + 42);
+      const nw = ctx.measureText(b.cn).width;
+      ctx.font = '900 16px "Arial Black", sans-serif'; ctx.fillStyle = '#b06a24';
+      ctx.fillText((b.ai ? (b.en || '').replace(/ · GEN.*/, '') : ''), dx + 42 + nw, dy + 46);
+      ctx.restore();
+      strokeText(ctx, (b.mutate ? '★ 变异种' : '普通杂交') + ' · ' + (b.gender === 'F' ? '♀ 母' : '♂ 公') + ' · 第 ' + (b.gen || 1) + ' 代', dx + dw - 24, dy + 42, 'bold 15px "Microsoft YaHei", sans-serif', b.mutate ? '#7a3a9a' : '#7a5220', null, 0, 'right');
+      // art stage
+      const ax = dx + 30, ay = dy + 78, aw = 330, ah = 300;
+      ctx.save();
+      rr(ctx, ax, ay, aw, ah, 16); ctx.clip();
+      const ag = ctx.createLinearGradient(0, ay, 0, ay + ah);
+      if (b.mutate) { ag.addColorStop(0, '#6a4aa8'); ag.addColorStop(1, '#2a1848'); }
+      else { ag.addColorStop(0, '#ffd88a'); ag.addColorStop(1, '#b85a1c'); }
+      ctx.fillStyle = ag; ctx.fillRect(ax, ay, aw, ah);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      for (let s = 0; s < 10; s++) { ctx.save(); ctx.translate(ax + aw / 2, ay + ah * 0.48); ctx.rotate(s * Math.PI / 5 + t * 0.12); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(260, -22); ctx.lineTo(260, 22); ctx.closePath(); ctx.fill(); ctx.restore(); }
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath(); ctx.ellipse(ax + aw / 2, ay + ah - 38, 86, 14, 0, 0, 6.2832); ctx.fill();
+      const sn = this._ensureHybridSprite(b); const spr = sn ? Bank.getSprite(sn) : null;
+      if (spr) {
+        const k = Math.min(236 / spr.w, 236 / spr.h);
+        const bob = Math.sin(t * 2.2) * 5;
+        ctx.drawImage(spr.canvas, ax + aw / 2 - spr.w * k / 2, ay + ah * 0.46 - spr.h * k / 2 + bob, spr.w * k, spr.h * k);
+      }
+      rf(ctx, ax + 10, ay + 10, 86, 30, 10, 'rgba(20,12,8,0.72)', 'rgba(255,220,150,0.7)', 2);
+      strokeText(ctx, '杂交种', ax + 53, ay + 26, '900 15px "Microsoft YaHei", sans-serif', '#ffe27a', null, 0);
+      ctx.restore();
+      rf(ctx, ax, ay, aw, ah, 16, null, 'rgba(90,52,16,0.7)', 4);
+      // parents line under stage
+      const paCn = (b.parents && b.parents.pa && b.parents.pa.cn) || (this._speciesInfo(b.fa) || {}).cn || b.fa || '？';
+      const pbCn = (b.parents && b.parents.pb && b.parents.pb.cn) || (this._speciesInfo(b.ma) || {}).cn || b.ma || '？';
+      strokeText(ctx, '母方「' + pbCn + '」 × 父方「' + paCn + '」', ax + aw / 2, ay + ah + 28, '900 19px "Microsoft YaHei", "Arial Black", sans-serif', '#5a2f0e', null, 0);
+      strokeText(ctx, '以母方为底 · 父方眼睛 / 眉毛 / 喙 / 尾巴 · 官方素材拼接', ax + aw / 2, ay + ah + 54, 'bold 13px "Microsoft YaHei", sans-serif', '#8a6238', null, 0);
+      // info column
+      const ix = dx + 386, iy = dy + 92, iw = dw - 386 - 34;
+      ctx.save();
+      ctx.font = '900 19px "Microsoft YaHei", sans-serif';
+      const abTxt = '必杀技：' + (sl[b.specialty] || '无必杀');
+      const abw = Math.min(iw, ctx.measureText(abTxt).width + 44);
+      rf(ctx, ix + 3, iy + 4, abw, 44, 14, 'rgba(0,0,0,0.2)', null, 0);
+      rf(ctx, ix, iy, abw, 44, 14, '#e07a1c', '#5a2c08', 3);
+      strokeText(ctx, abTxt, ix + abw / 2, iy + 23, '900 19px "Microsoft YaHei", sans-serif', '#fff8e6', null, 0);
+      ctx.restore();
+      // weapon chip
+      const wpn = wl[b.weapon || 'none'] || '无武器';
+      rf(ctx, ix + abw + 12, iy + 3, 130, 40, 12, 'rgba(120,80,40,0.15)', 'rgba(90,52,16,0.5)', 2);
+      strokeText(ctx, '武器：' + wpn, ix + abw + 77, iy + 24, '900 15px "Microsoft YaHei", sans-serif', '#5a2f0e', null, 0);
+      // stats bars (derived from radius / density / generation / specialty)
+      const spInfo = this._speciesInfo(b.sp) || {};
+      const stats = [
+        Math.max(1, Math.min(5, Math.round((b.radius || 1) * 2.2))),
+        Math.max(1, Math.min(5, Math.round((b.density || 6) / 2.6))),
+        Math.max(1, Math.min(5, Math.round(2 + (b.gen || 1) * 0.5 + ((b.radius || 1) - 0.9)))),
+        Math.max(1, Math.min(5, Math.round(2 + (b.specialty === 'BOOST' ? 2 : 0) + (b.weapon === 'boomerang' ? 1 : 0))))
+      ];
+      const statNames = ['体型', '重量', '冲撞', '速度'];
+      for (let i = 0; i < 4; i++) {
+        const sy = iy + 72 + i * 34;
+        strokeText(ctx, statNames[i], ix + 16, sy + 1, '900 16px "Microsoft YaHei", sans-serif', '#6a3c14', null, 0, 'left');
+        for (let j = 0; j < 5; j++) rf(ctx, ix + 62 + j * 36, sy - 9, 30, 18, 6, j < stats[i] ? '#ffb020' : 'rgba(120,80,40,0.2)', 'rgba(80,45,15,0.45)', 2);
+      }
+      // description
+      ctx.save();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.font = 'bold 17px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#4a3318';
+      const descLines = [];
+      const fullDesc = (b.desc || '') + '\n母方：' + pbCn + '（底模） · 父方：' + paCn + '（五官与尾巴） · 代数：第 ' + (b.gen || 1) + ' 代' + (b.mutate ? ' · 发生星辉变异' : '');
+      for (const para of fullDesc.split('\n')) for (const ln of wrap(ctx, para, iw)) descLines.push(ln);
+      descLines.slice(0, 6).forEach((ln, i) => ctx.fillText(ln, ix, iy + 226 + i * 27));
+      ctx.restore();
+      // lab button
+      const bx2 = ix + iw - 186, by2 = dy + dh - 62, bw2 = 186, bh2 = 42;
+      const hov = this._mx >= bx2 && this._mx <= bx2 + bw2 && this._my >= by2 && this._my <= by2 + bh2;
+      rf(ctx, bx2 + 2, by2 + 3, bw2, bh2, 14, 'rgba(0,0,0,0.22)', null, 0);
+      rf(ctx, bx2, by2, bw2, bh2, 14, hov ? '#ffd23a' : '#e8a02a', '#4a2408', 3);
+      strokeText(ctx, '去孵化实验室 ▶', bx2 + bw2 / 2, by2 + bh2 / 2 + 1, '900 16px "Microsoft YaHei", sans-serif', '#3a1c06', null, 0);
+      this.buttons.push({ x: bx2, y: by2, w: bw2, h: bh2, cb: () => { Sound.sfx('menu_select', 0.3); this._openLab(); } });
+      // pager & back
+      if (!this.codexTutorial) {
+        const navY = H - 30;
+        this._classicRoundButton(ctx, 'BUTTON_ARROW_LEFT', W / 2 - 52, navY, 38, () => this._codexFlip(-1), { glyph: '◀' });
+        this._classicRoundButton(ctx, 'BUTTON_ARROW_LEFT', W / 2 + 52, navY, 38, () => this._codexFlip(1), { glyph: '▶', flipX: true });
+        strokeText(ctx, (si + 1) + ' / ' + hs.length, W / 2, navY + 1, '900 16px "Arial Black", sans-serif', '#ffe9b8', 'rgba(20,10,4,0.85)', 4);
+      }
+    }
+    if (!this.codexTutorial) this._classicRoundButton(ctx, 'LS_BACK_BUTTON', 54, H - 48, 64, () => { Sound.sfx('menu_back', 0.3); this._codexBack(); });
+  };
   const _origCodexDrawPigs = App.prototype._drawCodex;
   App.prototype._drawCodex = function (ctx) {
     const t = this.time;
     if (this.codexTab === 'pigs') { _origCodexDrawPigs.call(this, ctx); return; }
+    if (this.codexTab === 'hybrids') { this._drawCodexHybrids(ctx); return; }
     // Angry Birds sky backdrop + dark veil
     this._drawYardBG(ctx, t, { dim: 0.62 });
     this._drawVignette(ctx, 0.44, 0.5);
     this._drawRibbon(ctx, '图鉴 · CODEX', '小鸟多版本形态');
-    const tabY = 47;
-    const tabBtn = (cx, label, key) => {
-      const active = this.codexTab === key;
-      const hov = Math.abs(this._mx - cx) < 62 && Math.abs(this._my - tabY) < 24;
-      rf(ctx, cx - 58 + 2, tabY - 20 + 4, 116, 40, 20, 'rgba(0,0,0,0.3)', null, 0);
-      rf(ctx, cx - 58, tabY - 20, 116, 40, 20, active ? '#ffd23a' : (hov ? '#8a5a2a' : '#6d3a16'), '#3b1e0a', 4);
-      strokeText(ctx, label, cx, tabY + 1, '900 20px "Microsoft YaHei", "Arial Black", sans-serif', active ? '#4a2405' : '#ffe9b8', null, 0);
-      if (!this.codexTutorial) this.buttons.push({ x: cx - 62, y: tabY - 24, w: 124, h: 48, cb: () => { this.codexTab = key; this.codexPage = 0; Sound.sfx('menu_select', 0.3); } });
-    };
-    tabBtn(W - 320, '小鸟', 'birds');
-    tabBtn(W - 190, '猪猪', 'pigs');
+    this._codexTabs(ctx);
     const si = clamp(this.codexSpecies || 0, 0, BIRD_SPECIES.length - 1); this.codexSpecies = si;
     const sp = BIRD_SPECIES[si];
     if (!this.codexVer || !this._speciesForm(sp, this.codexVer)) this.codexVer = this._speciesDefaultVer(sp);

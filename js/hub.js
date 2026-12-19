@@ -102,7 +102,7 @@
   ];
   const LOBBY_UTILS = [
     { id: 'story', title: '联动篇章', en: 'STORY', sub: '7 页剧情 · 8 期漫画桥段', c1: '#ffb45a', c2: '#7a3a12', sym: 'comic' },
-    { id: 'codex', title: '图鉴', en: 'CODEX', sub: '12 种小鸟 · 10 种猪猪', c1: '#7ad4ff', c2: '#143a56', sym: 'book' },
+    { id: 'codex', title: '图鉴', en: 'CODEX', sub: '15 物种多形态 · 猪猪 · 杂交种', c1: '#7ad4ff', c2: '#143a56', sym: 'book' },
     { id: 'lab', title: '孵化实验室', en: 'HATCH LAB', sub: '拆解重组 · 杂交鸟 · 武器', c1: '#e2a8ff', c2: '#3c1c52', sym: 'egg' },
     { id: 'gallery', title: '原版画廊', en: 'GALLERY', sub: '六部曲官方画面 · 幻灯片', c1: '#ffe27a', c2: '#4a3a12', sym: 'play' }
   ];

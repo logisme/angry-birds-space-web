@@ -1,4 +1,4 @@
-/* REV8 Ranch — bird collection & gender, AI-art hybrid breeding, loadout (3 slots, buy more from Dave's shop),
+/* REV8 Ranch — bird collection & gender, official-part hybrid breeding, loadout (3 slots, buy more from Dave's shop),
    and using your team / hybrids in real levels. Unlocks follow the original bird order on first clears. */
 (function () {
   'use strict';
@@ -56,107 +56,79 @@
   };
 
   /* ---------------------------------------------------------------- official-part hybrid art
-     Every hybrid is built from official bird sprites: the mother's sprite is the base body,
-     recoloured toward the parents' mix, then the father's eyebrows/eyes, beak and tail are
-     transplanted onto the mother's matching features. No AI-generated art is used. */
-  const HYB_BIRDS = {
-    RedBird:       { mode: 'classic', sprite: 'BIRD_RED',            color: '#e8402a', body: [220, 0, 51],    keep: 80, eyes: [158, 119, 46, 31], beak: [160, 158, 40, 26], tail: [57, 75, 45, 45] },
-    YellowBird:    { mode: 'classic', sprite: 'BIRD_YELLOW',         color: '#f4c21a', body: [238, 221, 34],  keep: 55, eyes: [155, 143, 57, 25], beak: [169, 169, 39, 21], tail: [92, 45, 42, 37] },
-    SmallBlueBird: { mode: 'classic', sprite: 'BIRD_BLUE',           color: '#4a9df4', body: [102, 170, 203], keep: 90, eyes: [145, 105, 50, 40], beak: [166, 149, 41, 31], tail: [100, 49, 42, 37] },
-    BlackBird:     { mode: 'classic', sprite: 'BIRD_GREY',           color: '#3a3a3a', body: [8, 8, 8],       keep: 70, eyes: [165, 101, 47, 31], beak: [179, 139, 37, 27], tail: [120, 47, 35, 42] },
-    BasicBird2:    { mode: 'classic', sprite: 'BIRD_GREEN',          color: '#f2ead8', body: [254, 254, 254], keep: 70, eyes: [109, 103, 47, 31], beak: [130, 153, 52, 41], tail: [142, 44, 42, 40] },
-    BoomerangBird: { mode: 'classic', sprite: 'BIRD_BOOMERANG',      color: '#3fae4a', body: [46, 158, 76],   keep: 65, eyes: [65, 99, 50, 39],  beak: [153, 136, 75, 41], tail: [47, 45, 42, 41] },
-    RedBigBird:    { mode: 'classic', sprite: 'BIRD_BIG_BROTHER',    color: '#b23a2a', body: [187, 34, 68],   keep: 55, eyes: [132, 146, 47, 31], beak: [152, 178, 34, 26], tail: [100, 42, 45, 37] },
-    PinkBird:      { mode: 'classic', sprite: 'BIRD_PINK',           color: '#ff8fc0', body: [238, 186, 203], keep: 80, eyes: [110, 116, 42, 34], beak: [122, 148, 30, 26], tail: [180, 67, 45, 42] },
-    GlobeBird:     { mode: 'classic', sprite: 'BIRD_PUFFER_1',       color: '#ff9a2a', body: [255, 170, 0],   keep: 55, eyes: [139, 101, 47, 39], beak: [177, 129, 52, 34], tail: [83, 52, 45, 47] },
-    LaserBird:     { mode: 'space',   sprite: 'BIRD_SPACE_LAZER_NORMAL', color: '#b8e84a', body: [179, 142, 204], keep: 70, eyes: [138, 126, 70, 31], beak: [189, 167, 34, 27], tail: [107, 42, 47, 37] },
-    IceBird:       { mode: 'space',   sprite: 'BIRD_SPACE_ICE_NORMAL',   color: '#8fd8ff', body: [127, 203, 228], keep: 60, eyes: [136, 114, 54, 39], beak: [183, 162, 45, 31], tail: [70, 52, 50, 44] },
-    BirdR2D2:      { mode: 'sw',      sprite: 'BIRD_SW_R2D2_NORMAL',     color: '#8fb8e8', body: [252, 252, 252], keep: 70, eyes: [130, 96, 52, 34],  beak: [139, 139, 31, 27], tail: [90, 198, 45, 38] },
-    Bird3CPO:      { mode: 'sw',      sprite: 'BIRD_SW_3CPO_NORMAL',     color: '#f0c84a', body: [253, 193, 6],   keep: 55, eyes: [129, 92, 47, 34],  beak: [132, 129, 34, 27], tail: [127, 39, 47, 37] },
-    BirdQuiGon:    { mode: 'sw2',     sprite: 'BIRD_SW_QUI_GON_NORMAL',  color: '#d8b06a', body: [120, 82, 48],   keep: 70, eyes: [138, 105, 50, 37], beak: [184, 146, 42, 34], tail: [78, 64, 48, 50] },
-    BirdYoda:      { mode: 'sw2',     sprite: 'BIRD_SW_YODA_NORMAL',     color: '#7fd45a', body: [137, 129, 41],  keep: 48, eyes: [132, 101, 62, 31], beak: [139, 129, 36, 24], tail: [74, 116, 62, 44] }
-  };
-  const _hybNormCache = {};
-  /* Normalised 240x240 canvas of a species' official sprite (fit inside 216px, centred). */
-  function hybNormSprite(spKey) {
-    const spec = HYB_BIRDS[spKey] || HYB_BIRDS.RedBird;
-    if (_hybNormCache[spKey]) return _hybNormCache[spKey];
-    let spr = null; const prev = Bank.mode;
-    try { if (Bank.mode !== spec.mode) Bank.setMode(spec.mode); spr = Bank.getSprite(spec.sprite); } catch (e) {}
-    if (Bank.mode !== prev) Bank.setMode(prev);
-    const c = document.createElement('canvas'); c.width = 240; c.height = 240; const g = c.getContext('2d');
-    if (spr) {
-      const k = Math.min(216 / spr.w, 216 / spr.h);
-      g.drawImage(spr.canvas, 120 - spr.w * k / 2, 120 - spr.h * k / 2, spr.w * k, spr.h * k);
-    } else {
-      g.fillStyle = spec.color || '#e8402a'; g.beginPath(); g.arc(120, 122, 88, 0, 6.2832); g.fill();
-      g.strokeStyle = '#2a1206'; g.lineWidth = 7; g.stroke();
-    }
-    _hybNormCache[spKey] = c;
-    return c;
-  }
-  /* Extract an elliptical feature (eyes/brows, beak, or tail/crest) from a species sprite.
-     mode 'feature': keep only pixels that clearly differ from the body colour (eyes, pupils, brows, beak);
-     mode 'solid':   keep the whole ellipse (tail/crest), recolouring body-coloured pixels toward the hybrid tint. */
-  function hybPartCanvas(spKey, ell, mode, tint) {
-    const norm = hybNormSprite(spKey);
-    const spec = HYB_BIRDS[spKey] || HYB_BIRDS.RedBird;
-    const dom = spec.body || [200, 80, 60], keep = spec.keep || 70;
-    const cx = ell[0], cy = ell[1], rx = Math.max(2, ell[2]), ry = Math.max(2, ell[3]);
-    const bx = Math.round(cx - rx), by = Math.round(cy - ry), w = Math.round(rx * 2), h = Math.round(ry * 2);
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const g = c.getContext('2d');
-    g.drawImage(norm, bx, by, w, h, 0, 0, w, h);
-    const img = g.getImageData(0, 0, w, h); const d = img.data;
-    const domLum = Math.max(1, 0.3 * dom[0] + 0.59 * dom[1] + 0.11 * dom[2]);
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4;
-        let a = d[i + 3];
-        if (a < 6) continue;
-        // elliptical mask with soft edge
-        const nx = (x + 0.5 - rx) / rx, ny = (y + 0.5 - ry) / ry;
-        const rr = nx * nx + ny * ny;
-        let ea = rr >= 1 ? 0 : (rr > 0.84 ? (1 - rr) / 0.16 : 1);
-        if (ea <= 0) { d[i + 3] = 0; continue; }
-        const dr = d[i] - dom[0], dg = d[i + 1] - dom[1], db = d[i + 2] - dom[2];
-        const dist = Math.sqrt(dr * dr + dg * dg + db * db);
-        if (mode === 'feature') {
-          // fade body-coloured pixels out so only the real feature (eyes/brows/beak) is transplanted
-          const fa = clamp((dist - keep * 0.55) / Math.max(1, keep * 0.45), 0, 1);
-          d[i + 3] = Math.round(a * ea * fa);
-        } else {
-          // tail/crest: keep silhouette, recolour leftover body-coloured pixels toward the hybrid tint
-          const lum = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
-          if (tint && dist < keep * 1.9 && lum > 58) {
-            const l = clamp(lum / domLum, 0.5, 1.55);
-            d[i] = Math.round(clamp(tint[0] * l, 0, 255));
-            d[i + 1] = Math.round(clamp(tint[1] * l, 0, 255));
-            d[i + 2] = Math.round(clamp(tint[2] * l, 0, 255));
-          }
-          d[i + 3] = Math.round(a * ea);
+     Every species' official sprite is pre-split into clean layers (body / eyes / brows / beak / tail)
+     stored in assets/bird_parts/ (manifest: window.HYB_PARTS in assets/bird_parts/parts.js).
+     A hybrid uses the mother's clean body as the base, recolours it toward the parents' colour mix,
+     then fits the father's brows, eyes, beak and tail onto the mother's matching feature boxes. */
+  const HybridParts = {
+    imgs: {}, ready: false, loading: null,
+    load() {
+      if (this.loading) return this.loading;
+      const P = window.HYB_PARTS || {};
+      const jobs = [];
+      for (const sp in P) {
+        const e = P[sp]; this.imgs[sp] = {};
+        for (const part of ['body', 'full', 'eyes', 'brows', 'beak', 'tail']) {
+          const info = part === 'body' ? { png: e.bodyPng } : (part === 'full' ? { png: e.fullPng } : e[part]);
+          if (!info || !info.png) continue;
+          const file = 'assets/bird_parts/' + sp + '/' + info.png;
+          jobs.push(new Promise((resolve) => {
+            const im = new Image();
+            im.onload = () => { this.imgs[sp][part] = im; resolve(); };
+            im.onerror = () => { resolve(); };
+            im.src = file;
+          }));
         }
       }
+      this.loading = Promise.all(jobs).then(() => { this.ready = true; });
+      return this.loading;
     }
-    g.putImageData(img, 0, 0);
-    return c;
-  }
+  };
+  HybridParts.load();
+  window.HybridParts = HybridParts;
   /* Blend the mother's body colour toward the father's (near-grey birds contribute mostly brightness). */
   function hybTintColor(maKey, faKey, mutate) {
     if (mutate) return [140, 86, 235];
-    const mc = hexRgb((HYB_BIRDS[maKey] || HYB_BIRDS.RedBird).color || '#e8402a');
-    const fc = hexRgb((HYB_BIRDS[faKey] || HYB_BIRDS.YellowBird).color || '#f4c21a');
+    const P = window.HYB_PARTS || {};
+    const mc = hexRgb((P[maKey] && P[maKey].color) || '#e8402a');
+    const fc = hexRgb((P[faKey] && P[faKey].color) || '#f4c21a');
     const sat = c => Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]);
     let wf = 0.46;
-    if (sat(fc) < 46) wf = 0.22;            // black / white / robot greys: keep mother's hue, borrow lightness
-    if (sat(mc) < 46) wf = 0.72;            // mother is grey/white: let the father's colour dominate
+    if (sat(fc) < 46) wf = 0.22;
+    if (sat(mc) < 46) wf = 0.72;
     const out = [0, 1, 2].map(i => Math.round(mc[i] * (1 - wf) + fc[i] * wf));
     if (sat(mc) >= 46 && sat(fc) >= 46) {
-      // keep the colour vivid rather than muddy when mixing complementary hues
       const mx = Math.max(out[0], out[1], out[2]), mn = Math.min(out[0], out[1], out[2]);
       if (mx - mn < 95) { const k = 95 / Math.max(1, mx - mn); for (let i = 0; i < 3; i++) out[i] = Math.round(clamp(mx - (mx - out[i]) * k, 0, 255)); }
     }
     return out;
+  }
+  function hybSilhouette(img, tint) {
+    const c = document.createElement('canvas'); c.width = 240; c.height = 240; const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = 'rgb(' + tint.join(',') + ')';
+    g.fillRect(0, 0, 240, 240);
+    return c;
+  }
+  function hybDrawPart(g, spKey, partName, destBox, opts) {
+    opts = opts || {};
+    const P = window.HYB_PARTS || {};
+    const fe = P[spKey] && P[spKey][partName];
+    const im = HybridParts.imgs[spKey] && HybridParts.imgs[spKey][partName];
+    if (!fe || !im || !fe.bbox) return false;
+    const fx = fe.bbox[0], fy = fe.bbox[1], fw = fe.bbox[2], fh = fe.bbox[3];
+    let k = Math.min(destBox[2] / fw, destBox[3] / fh);
+    if (opts.scale) k *= opts.scale;
+    const dw = fw * k, dh = fh * k;
+    let x = destBox[0] + (destBox[2] - dw) / 2;
+    let y = destBox[1] + (destBox[3] - dh) / 2;
+    if (opts.alignH === 'left') x = destBox[0];
+    if (opts.alignH === 'right') x = destBox[0] + destBox[2] - dw;
+    if (opts.alignV === 'top') y = destBox[1];
+    if (opts.alignV === 'bottom') y = destBox[1] + destBox[3] - dh;
+    g.drawImage(im, x, y, dw, dh);
+    return true;
   }
   const FAMILY = {
     RedBird: 'red', RedBigBird: 'red', YellowBird: 'yellow', LaserBird: 'yellow', BirdQuiGon: 'yellow',
@@ -202,6 +174,8 @@
   }
   const SPECIAL_LABEL = { BOMB: '爆炸', BOOST: '冲刺', CLUSTER_BOMB: '分身', GRENADE: '蛋雷', BOOMERANG: '回旋', BUBBLES: '泡泡', PUFFER: '充气爆破', GLOBE: '充气爆破', SOUND: '战吼冲击', LASER: '激光穿透', '': '无必杀' };
   const WEAPONS = [['none', '无武器'], ['hammer', '木槌'], ['bomb', '炸弹'], ['laser', '激光枪'], ['boomerang', '回旋镖'], ['shield', '护盾']];
+  window.HYB_SPECIAL_LABEL = SPECIAL_LABEL;
+  window.HYB_WEAPON_LABEL = {}; WEAPONS.forEach(w => { window.HYB_WEAPON_LABEL[w[0]] = w[1]; });
   const SLOT_COST = [0, 0, 0, 120, 260, 460]; // cost to unlock slot index (3 -> 120, 4 -> 260, 5 -> 460)
   const HATCH_FEE = 12;
 
@@ -361,13 +335,13 @@
     const c = document.createElement('canvas');
     c.width = 240; c.height = 240;
     const g = c.getContext('2d');
+    const P = window.HYB_PARTS || {};
     let ma = hyb.ma || hyb.pb || hyb.sp || 'RedBird';
     let fa = hyb.fa || hyb.pa || 'YellowBird';
-    if (!HYB_BIRDS[ma]) ma = 'RedBird';
-    if (!HYB_BIRDS[fa]) fa = 'YellowBird';
+    if (!P[ma]) ma = 'RedBird';
+    if (!P[fa]) fa = 'YellowBird';
     const mutate = !!hyb.mutate || hyb.ai === 'h_purple_star';
-    const mother = hybNormSprite(ma), mb = HYB_BIRDS[ma];
-    const father = hybNormSprite(fa), fb = HYB_BIRDS[fa];
+    const tint = hybTintColor(ma, fa, mutate);
     if (mutate) {
       const rg = g.createRadialGradient(120, 120, 30, 120, 120, 114);
       rg.addColorStop(0, 'rgba(178,120,255,0.58)'); rg.addColorStop(0.6, 'rgba(140,90,235,0.34)'); rg.addColorStop(1, 'rgba(120,70,220,0)');
@@ -376,43 +350,57 @@
       g.fillStyle = 'rgba(0,0,0,0.16)';
       g.beginPath(); g.ellipse(120, 216, 56, 10, 0, 0, 6.2832); g.fill();
     }
-    const diff = fa !== ma;
-    const tint = hybTintColor(ma, fa, mutate);
-    if (diff) {
-      // 1) father's tail / crest placed behind the mother's body, pushed slightly outward
-      const tailCan = hybPartCanvas(fa, fb.tail, 'solid', tint);
-      const tb = mb.tail;
-      const dx = tb[0] - 120, dy = tb[1] - 120, dl = Math.hypot(dx, dy) || 1;
-      const sx = dx / dl * 10, sy = dy / dl * 10;
-      g.save();
-      g.globalAlpha = 0.97;
-      g.drawImage(tailCan, tb[0] - tb[2] + sx, tb[1] - tb[3] + sy, tb[2] * 2, tb[3] * 2);
-      g.restore();
-    }
-    if (diff || mutate) {
-      // 2) mother's official sprite as the base body, hue-shifted toward the parental mix
-      //    (shading and the original ink outlines survive because only hue/saturation are blended)
-      const tc = document.createElement('canvas'); tc.width = 240; tc.height = 240; const tg = tc.getContext('2d');
-      tg.drawImage(mother, 0, 0);
-      tg.globalCompositeOperation = 'source-in';
-      tg.fillStyle = 'rgb(' + tint.join(',') + ')';
-      tg.fillRect(0, 0, 240, 240);
-      g.drawImage(mother, 0, 0);
-      g.save();
-      g.globalCompositeOperation = 'color'; g.globalAlpha = 0.9;
-      g.drawImage(tc, 0, 0);
-      g.restore();
+    const mP = P[ma] || {}, fP = P[fa] || {};
+    const mImgs = HybridParts.imgs[ma] || {}, fImgs = HybridParts.imgs[fa] || {};
+    if (ma === fa) {
+      // same-species pairing: keep the official full sprite (tinted if mutated)
+      const full = mImgs.full || mImgs.body;
+      if (full) {
+        g.drawImage(full, 0, 0);
+        if (mutate) {
+          const tc = hybSilhouette(full, tint);
+          g.save(); g.globalCompositeOperation = 'color'; g.globalAlpha = 0.9; g.drawImage(tc, 0, 0); g.restore();
+        }
+      }
     } else {
-      g.drawImage(mother, 0, 0);
-    }
-    if (diff) {
-      // 3) father's eyebrows/eyes and beak, fitted onto the mother's matching features
-      const eyesCan = hybPartCanvas(fa, fb.eyes, 'feature', null);
-      const eb = mb.eyes;
-      g.drawImage(eyesCan, eb[0] - eb[2], eb[1] - eb[3], eb[2] * 2, eb[3] * 2);
-      const beakCan = hybPartCanvas(fa, fb.beak, 'feature', null);
-      const bb = mb.beak;
-      g.drawImage(beakCan, bb[0] - bb[2], bb[1] - bb[3], bb[2] * 2, bb[3] * 2);
+      // 1) father's tail / crest sits behind the mother's body, fitted to her tail area
+      if (fP.tail && mP.tail) {
+        const tb = mP.tail.bbox;
+        const dx = tb[0] + tb[2] / 2 - 120, dy = tb[1] + tb[3] / 2 - 120, dl = Math.hypot(dx, dy) || 1;
+        const box = [tb[0] + dx / dl * 8, tb[1] + dy / dl * 8, tb[2], tb[3]];
+        hybDrawPart(g, fa, 'tail', box, { scale: 1.04 });
+      }
+      // 2) mother's clean body as the base, hue-shifted toward the parental colour mix
+      const body = mImgs.body || mImgs.full;
+      if (body) {
+        g.drawImage(body, 0, 0);
+        const tc = hybSilhouette(body, tint);
+        g.save(); g.globalCompositeOperation = 'color'; g.globalAlpha = 0.9; g.drawImage(tc, 0, 0); g.restore();
+      }
+      // 3) father's eyes (with pupils) fitted into the mother's eye area
+      const mE = (mP.eyes && mP.eyes.bbox) || [110, 100, 90, 45];
+      hybDrawPart(g, fa, 'eyes', mE);
+      // 4) father's eyebrows fitted above the eyes (fall back to the mother's own brows)
+      let browBox;
+      if (mP.brows && mP.brows.bbox && !mutate) browBox = mP.brows.bbox;
+      else browBox = [mE[0] - 4, mE[1] - Math.max(12, mE[3] * 0.5), mE[2] + 8, Math.max(12, mE[3] * 0.42)];
+      let browsDrawn = false;
+      if (mP.brows && mP.brows.bbox) browsDrawn = hybDrawPart(g, fa, 'brows', browBox, { alignV: 'bottom', scale: 1.02 });
+      else browsDrawn = hybDrawPart(g, fa, 'brows', browBox, { alignV: 'bottom', scale: 1.02 });
+      if (!browsDrawn && mP.brows && mImgs.brows) hybDrawPart(g, ma, 'brows', browBox, { alignV: 'bottom', scale: 1.02 });
+      // 5) father's beak aligned by both beaks' attachment points, scaled to the mother's beak size
+      if (fP.beak && mP.beak && fImgs.beak) {
+        const fk = fP.beak.bbox, mk = mP.beak.bbox;
+        const fAtt = fP.beak.attach || [fk[0] + 8, fk[1] + 6];
+        const mAtt = mP.beak.attach || [mk[0] + 8, mk[1] + 6];
+        let k = (mk[3] / fk[3]) * 0.98;
+        const maxW = 236 - mAtt[0];
+        if (fk[2] * k > maxW) k = maxW / fk[2];
+        k = clamp(k, 0.35, 2.2);
+        const dx = mAtt[0] - (fAtt[0] - fk[0]) * k;
+        const dy = mAtt[1] - (fAtt[1] - fk[1]) * k;
+        g.drawImage(fImgs.beak, dx, dy, fk[2] * k, fk[3] * k);
+      }
     }
     if (mutate) {
       g.save();
@@ -427,7 +415,7 @@
       g.restore();
     }
     if (hyb.weapon && hyb.weapon !== 'none' && this._drawLabWeapon) {
-      try { this._drawLabWeapon(g, hyb.weapon, 192, 152, 0.9); } catch (e) {}
+      try { this._drawLabWeapon(g, hyb.weapon, 204, 198, 0.78); } catch (e) {}
     }
     return c;
   };
