@@ -127,7 +127,12 @@
     if (opts.alignH === 'right') x = destBox[0] + destBox[2] - dw;
     if (opts.alignV === 'top') y = destBox[1];
     if (opts.alignV === 'bottom') y = destBox[1] + destBox[3] - dh;
-    g.drawImage(im, x, y, dw, dh);
+    // 部件 PNG 统一保存在 240×240 画布中，必须按 bbox 作为源矩形取样；
+    // 旧实现把整张画布缩放进 bbox，导致五官被缩成小点并错位。
+    const sx = clamp(fx, 0, im.width), sy = clamp(fy, 0, im.height);
+    const sw = Math.min(fw, im.width - sx), sh = Math.min(fh, im.height - sy);
+    if (sw <= 0 || sh <= 0) return false;
+    g.drawImage(im, sx, sy, sw, sh, x, y, dw, dh);
     return true;
   }
   const FAMILY = {
