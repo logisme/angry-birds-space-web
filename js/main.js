@@ -500,6 +500,9 @@
         if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'Escape') { this._advanceStoryOverlay(); ev.preventDefault(); }
         return;
       }
+      if (this.screen === 'entry') {
+        if (ev.key === ' ' || ev.key === 'Enter') { if (this._startFromEntry) this._startFromEntry(); ev.preventDefault(); return; }
+      }
       if (this.screen === 'dave') {
         if (ev.key === ' ' || ev.key === 'Enter') { if (this._daveAdvance) this._daveAdvance(); ev.preventDefault(); return; }
         if (ev.key === 'Escape' || ev.key === 'Backspace') { if (this._daveSkip) this._daveSkip(); ev.preventDefault(); return; }
@@ -514,6 +517,11 @@
       }
       if (this.screen === 'menu' && this.quitConfirm) {
         if (ev.key === 'Escape' || ev.key === 'Backspace') this.quitConfirm = false;
+        ev.preventDefault();
+        return;
+      }
+      if (this.screen === 'menu' && this.galleryMode && (ev.key === 'Escape' || ev.key === 'Backspace')) {
+        if (this._closeGallery) this._closeGallery();
         ev.preventDefault();
         return;
       }
@@ -908,7 +916,9 @@
     if (this.screen === 'comic') { this._drawComic(ctx); this._drawFade(ctx); return; }
     if (this.screen === 'cutscene') { if (this._drawCutsceneScreen) this._drawCutsceneScreen(ctx); this._drawFade(ctx); return; }
     if (this.screen === 'bridge') { if (this._drawBridgeScreen) this._drawBridgeScreen(ctx); this._drawFade(ctx); return; }
-    if (this.screen === 'menu') { if (this._drawWelcome) this._drawWelcome(ctx); else this._drawSpaceWelcome(ctx); }
+    if (this.screen === 'entry') { if (this._drawEntry) this._drawEntry(ctx); }
+    else if (this.screen === 'lobby') { if (this._drawLobby) this._drawLobby(ctx); }
+    else if (this.screen === 'menu') { if (this._drawWelcome) this._drawWelcome(ctx); else this._drawSpaceWelcome(ctx); }
     else if (this.screen === 'episodes') this._drawEpisodes(ctx);
     else if (this.screen === 'story') { if (this._drawStory) this._drawStory(ctx); }
     else if (this.screen === 'c_episodes') { if (this._drawClassicEpisodes) this._drawClassicEpisodes(ctx); }
