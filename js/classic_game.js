@@ -1458,28 +1458,53 @@
         b.boomAY = -350 * yCoeff; // px/s^2 (upward while falling)
         b.boomSprite = 'BIRD_BOOMERANG_SPECIAL';
       } else if (sp === 'SOUND') {
-        // official Seasons red bird: battle cry (audio + sonic shockwave rings, no physics push)
+        // official Battle Cry (Seasons Red / Space Red / Chewbacca roar): shockwave pushes nearby objects away
         this._specialFx(wx, wy, 'SOUND', b);
+        const R = 8.5 * PTW;
+        for (const body of this.engine.world.bodies.slice()) {
+          const ent = body.plugin && body.plugin.ent;
+          if (!ent || !ent.alive || ent === b || ent.kind === 'bird' || ent.kind === 'ground' || ent.kind === 'egg') continue;
+          if (!(ent.kind === 'block' || ent.kind === 'pig' || (ent.kind === 'static' && ent.destructible))) continue;
+          const dx = body.position.x - wx, dy = body.position.y - wy;
+          const d = Math.hypot(dx, dy);
+          if (d > R || d < 1e-3) continue;
+          const f = 1 - d / R;
+          this._wake(ent);
+          if (!ent.isStatic) {
+            const vi = { x: body.velocity.x * 60, y: body.velocity.y * 60 };
+            vi.x += (dx / d) * 560 * f;
+            vi.y += (dy / d) * 430 * f - 90 * f;
+            Body.setVelocity(body, { x: vi.x / 60, y: vi.y / 60 });
+          }
+          if (ent.kind !== 'static') this._damage(ent, 70 * f, b);
+        }
       } else if (sp === 'LASER') {
         this._fireLaser(b, wx, wy, vel);
       } else if (sp === 'BUBBLES') {
-        // Pink bird: inflates nearby pigs/blocks with floaty bubbles for 3s
-        const R = 7 * PTW;
-        this.bubbles.push({ x: wx, y: wy, r: R, t: 0, life: 3.0 });
+        // Official Stella (pink bird): bubbles inflate nearby pigs/blocks and make them float up; they pop after ~3s
+        const R = 8 * PTW;
+        this.bubbles.push({ x: wx, y: wy, r: R, t: 0, life: 0.3, fxOnly: true });
         for (const body of this.engine.world.bodies.slice()) {
           const ent = body.plugin && body.plugin.ent;
-          if (!ent || !ent.alive || ent.isStatic || ent === b || ent.kind === 'bird') continue;
+          if (!ent || !ent.alive || ent.isStatic || ent === b || ent.kind === 'bird' || ent.kind === 'egg') continue;
           if (ent.kind !== 'block' && ent.kind !== 'pig') continue;
           const dx = body.position.x - wx, dy = body.position.y - wy;
           const d = Math.hypot(dx, dy);
           if (d > R) continue;
-          ent.floatT = 3.0;
+          const sz = Math.max(ent.radius || 0, (ent.width || 0) * 0.5, (ent.height || 0) * 0.5) || 16;
+          ent.floatT = 3.4;
+          ent.bubbleR = sz * 1.18 + 10;
           this._wake(ent);
-          Body.setVelocity(body, { x: body.velocity.x, y: body.velocity.y - 5.5 });
+          const vi = { x: body.velocity.x * 60, y: body.velocity.y * 60 };
+          vi.y = Math.min(vi.y, -30) - 70;
+          vi.x += (Math.random() - 0.5) * 40;
+          Body.setVelocity(body, { x: vi.x / 60, y: vi.y / 60 });
+          this.bubbles.push({ x: body.position.x, y: body.position.y, r: ent.bubbleR, t: 0, life: 3.4, ent: ent });
         }
       } else if (sp === 'PUFFER' || sp === 'GLOBE') {
-        const g2 = { explosionRadius: 8, explosionDamage: 0, explosionDamageRadius: 1, explosionForce: 45000 };
+        const g2 = { explosionRadius: 8, explosionDamage: 90, explosionDamageRadius: 4.5, explosionForce: 45000 };
         this._explodeAt(wx, wy, g2, b);
+        this._spawnParticles(wx, wy, [255, 190, 90], 14);
       } else {
         // unknown specialty: give a tiny nudge of white particles so feedback still appears
         this._spawnParticles(wx, wy, [255, 255, 255], 5);
@@ -1537,13 +1562,27 @@
           if (b._fuse <= 0 && this.activeBird === b && this.state === 'flying') this._activateSpecial();
         }
       }
-      // floating bubble effect
-      for (const bb of this.bubbles) bb.t += dt;
+      // floating bubble effect (Stella): strong steady buoyancy, wind drift, pop at the end
+      for (const bb of this.bubbles) {
+        bb.t += dt;
+        if (bb.ent && bb.ent.body) { bb.x = bb.ent.body.position.x; bb.y = bb.ent.body.position.y; }
+      }
       this.bubbles = this.bubbles.filter(bb => bb.t < bb.life);
       for (const ent of this.blocks.concat(this.pigs)) {
         if (ent && ent.floatT > 0 && ent.alive && ent.body && !ent.isStatic) {
           ent.floatT -= dt;
-          Body.setVelocity(ent.body, { x: ent.body.velocity.x, y: ent.body.velocity.y - 22 * dt * 60 * dt });
+          const vi = { x: ent.body.velocity.x * 60, y: ent.body.velocity.y * 60 };
+          const targetVy = -170; // steady rise (~8.5 units/s)
+          vi.y += (targetVy - vi.y) * Math.min(1, dt * 9);
+          vi.x += 26 * dt; // gentle breeze drift
+          if (vi.y < -240) vi.y = -240;
+          Body.setVelocity(ent.body, { x: vi.x / 60, y: vi.y / 60 });
+          if (ent.floatT <= 0) {
+            // bubble pops: small pop particles + slight drop
+            const pp = this.getPos(ent);
+            this._spawnParticles(pp.x, pp.y, [255, 205, 240], 7);
+            Sound.sfx('bubble_pop', 0.22);
+          }
         }
       }
       // physics step (fixed 1/60 inside Engine.update)
@@ -2229,11 +2268,27 @@
       }
       for (const bb of this.bubbles) {
         const sp = this.w2s(bb.x, bb.y);
-        const k = bb.t / bb.life;
-        ctx.globalAlpha = Math.sin(Math.PI * Math.min(1, k)) * 0.8;
-        ctx.strokeStyle = '#ffd0ee'; ctx.lineWidth = 5;
-        ctx.beginPath(); ctx.arc(sp[0], sp[1], bb.r * cam.zoom * (0.5 + 0.5 * k), 0, 6.2832); ctx.stroke();
-        ctx.globalAlpha = 1;
+        const k = clamp(bb.t / bb.life, 0, 1);
+        if (bb.fxOnly) {
+          // expanding release ring
+          const rr = bb.r * cam.zoom * (0.35 + 0.65 * k);
+          ctx.save(); ctx.globalAlpha = (1 - k) * 0.75; ctx.strokeStyle = '#ffc6ec'; ctx.lineWidth = Math.max(3, 7 * (1 - k));
+          ctx.beginPath(); ctx.arc(sp[0], sp[1], rr, 0, 6.2832); ctx.stroke(); ctx.restore();
+          continue;
+        }
+        // individual bubble enclosing a floating block / pig
+        const pop = k > 0.94 ? 1 + (k - 0.94) / 0.06 * 0.35 : 1;
+        const rad = bb.r * cam.zoom * pop;
+        const wob = Math.sin(this.time * 5 + bb.x * 0.03) * rad * 0.03;
+        ctx.save();
+        const g = ctx.createRadialGradient(sp[0] - rad * 0.3, sp[1] - rad * 0.35, rad * 0.1, sp[0], sp[1], rad);
+        g.addColorStop(0, 'rgba(255,235,250,0.42)'); g.addColorStop(0.65, 'rgba(255,190,235,0.14)'); g.addColorStop(1, 'rgba(255,150,220,0.30)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sp[0], sp[1], rad + wob, 0, 6.2832); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,224,244,0.92)'; ctx.lineWidth = Math.max(2, 3.4 * cam.zoom * 1.6);
+        ctx.beginPath(); ctx.arc(sp[0], sp[1], rad + wob, 0, 6.2832); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(1.5, 2.4 * cam.zoom * 1.6);
+        ctx.beginPath(); ctx.arc(sp[0] - rad * 0.28, sp[1] - rad * 0.3, rad * 0.26, Math.PI * 0.95, Math.PI * 1.55); ctx.stroke();
+        ctx.restore();
       }
       if (this.rings) {
         // Space-style sonic / special shockwave rings: white outer + cyan inner ring

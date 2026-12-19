@@ -736,17 +736,15 @@
     tb.addColorStop(0, 'rgba(30,17,8,0.95)'); tb.addColorStop(1, 'rgba(22,12,6,0.86)');
     ctx.fillStyle = tb; ctx.fillRect(0, 0, W, 70);
     ctx.fillStyle = 'rgba(255,214,120,0.45)'; ctx.fillRect(0, 68, W, 2);
-    // title
-    const logo = HubArt.imgs.logo;
-    if (logo) { const lh = 30, lw = lh * logo.width / logo.height; ctx.drawImage(logo, 24, 20, lw, lh); }
+    // title (Angry Birds themed lobby — no PvZ logo here)
     ctx.save();
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     ctx.font = '900 25px "Microsoft YaHei", "Arial Black", sans-serif';
     ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(24,12,4,0.9)';
-    ctx.strokeText('疯狂戴夫的游戏大厅', logo ? 212 : 28, 26);
-    ctx.fillStyle = '#fff1c2'; ctx.fillText('疯狂戴夫的游戏大厅', logo ? 212 : 28, 26);
+    ctx.strokeText('疯狂戴夫的游戏大厅', 28, 26);
+    ctx.fillStyle = '#fff1c2'; ctx.fillText('疯狂戴夫的游戏大厅', 28, 26);
     ctx.font = 'bold 12px "Arial Black", "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#ffd47a';
-    ctx.fillText('ANGRY BIRDS 6-IN-1 LOBBY  ·  官方原版合集', logo ? 214 : 30, 51);
+    ctx.fillText('ANGRY BIRDS 6-IN-1 LOBBY  ·  官方原版合集', 30, 51);
     const st = this._hubStats;
     // total stars chip
     starShape(ctx, 866, 35, 15, '#ffd928', '#7a4a00');
@@ -827,9 +825,11 @@
     for (let i = 0; i < 5; i++) ctx.fillRect(mx + 10 + i * 48, my + 10, 24, mh - 170);
     // hint bubble
     const hint = HINTS[Math.floor(t / 4.6) % HINTS.length];
-    const bub = HubArt.imgs.bubble2 || HubArt.imgs.bubble;
-    if (bub) ctx.drawImage(bub, mx + 14, my + 16, mw - 28, 118);
-    else rf(ctx, mx + 20, my + 24, mw - 40, 92, 22, '#fffdf0', '#3a2410', 4);
+    rf(ctx, mx + 20, my + 24, mw - 40, 92, 22, '#fffdf0', '#3a2410', 4);
+    ctx.save(); ctx.fillStyle = '#fffdf0';
+    ctx.beginPath(); ctx.moveTo(mx + mw / 2 - 16, my + 114); ctx.lineTo(mx + mw / 2 + 18, my + 114); ctx.lineTo(mx + mw / 2 + 4, my + 138); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(mx + mw / 2 - 16, my + 114); ctx.lineTo(mx + mw / 2 + 4, my + 138); ctx.lineTo(mx + mw / 2 + 18, my + 114); ctx.stroke();
+    ctx.restore();
     ctx.save();
     ctx.fillStyle = '#4a2c0e'; ctx.font = 'bold 14px "Microsoft YaHei", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const hl = wrap(ctx, hint, mw - 68);
@@ -839,8 +839,8 @@
     const dt = t % 12;
     const anim = dt < 5 ? 'idle' : (dt < 5.7 ? 'smalltalk' : (dt < 7.2 ? 'crazy' : (dt < 7.8 ? 'blink' : (dt < 9.4 ? 'mediumtalk' : 'blahblah'))));
     if (window.DaveArt && window.DaveArt.ready) {
-      window.DaveArt.shadow(ctx, mx + mw / 2, my + mh - 32, 0.45, 0.3);
-      window.DaveArt.draw(ctx, mx + mw / 2, my + mh - 30, 0.45, anim, t, {});
+      window.DaveArt.shadow(ctx, mx + mw / 2, my + mh - 44, 0.38, 0.3);
+      window.DaveArt.draw(ctx, mx + mw / 2, my + mh - 44, 0.38, anim, t, {});
     }
     ctx.restore();
     rf(ctx, mx + 26, my + mh - 42, mw - 52, 28, 10, 'rgba(20,12,6,0.78)', 'rgba(255,220,150,0.55)', 2);

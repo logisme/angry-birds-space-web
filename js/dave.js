@@ -43,7 +43,7 @@
       const f = Math.floor(((tf % len) + len) % len);
       const fi = a[0] + f;
       const ax = opts.anchorX !== undefined ? opts.anchorX : (R.anchor ? R.anchor[0] : 20);
-      const ay = opts.anchorY !== undefined ? opts.anchorY : (R.anchor ? R.anchor[1] : 900);
+      const ay = opts.anchorY !== undefined ? opts.anchorY : 842;
       ctx.save();
       ctx.translate(cx, footY);
       if (opts.alpha !== undefined) ctx.globalAlpha *= opts.alpha;
@@ -58,11 +58,14 @@
         const im = this.imgs[imIdx];
         if (!im || !im.img) continue;
         const x = pt[1][fi], y = pt[2][fi], sx = pt[3][fi], sy = pt[4][fi];
+        // The shop-counter reanim leaves a gap between jeans and shoes; pull socks/feet up so full-body Dave connects cleanly.
+        const nm = pt[0];
+        const yFix = (nm === 'Dave_foot1' || nm === 'Dave_foot2' || nm === 'Dave_innerpants') ? -56 : 0;
         const kx = pt[5][fi] * Math.PI / 180, ky = pt[6][fi] * Math.PI / 180;
         const m00 = sx * Math.cos(kx), m01 = -sy * Math.sin(ky);
         const m10 = sx * Math.sin(kx), m11 = sy * Math.cos(ky);
         ctx.save();
-        ctx.transform(m00, m10, m01, m11, x, y);
+        ctx.transform(m00, m10, m01, m11, x, y + yFix);
         ctx.drawImage(im.img, -im.w / 2, -im.h / 2, im.w, im.h);
         ctx.restore();
       }
