@@ -64,7 +64,7 @@
     imgs: {}, loaded: false, loading: null,
     load() {
       if (this.loading) return this.loading;
-      const files = { logo: 'assets/dave/pvz_logo.png', car: 'assets/dave/store_car.png', sign: 'assets/dave/store_sign.png', bubble: 'assets/dave/speech_bubble.png', bubble2: 'assets/dave/speech_bubble2.png' };
+      const files = { logo: 'assets/dave/pvz_logo.png', car: 'assets/dave/store_car.png', sign: 'assets/dave/store_sign.png', bubble: 'assets/dave/speech_bubble.png', bubble2: 'assets/dave/speech_bubble2.png', almanac: 'assets/pvz/almanac.png', almanacHl: 'assets/pvz/almanac_hl.png', almanacShadow: 'assets/pvz/almanac_shadow.png', almanacPage: 'assets/pvz/almanac_page.png', labBg: 'assets/pvz/lab_bg.png' };
       const keys = Object.keys(files);
       this.loading = new Promise((resolve) => {
         let left = keys.length;
@@ -79,6 +79,7 @@
       return this.loading;
     }
   };
+  window.HubArt = HubArt;
 
   /* ---------------------------------------------------------------- data */
   const DAVE_FULL = [
@@ -86,7 +87,7 @@
     { art: 'sling', anim: 'mediumtalk', text: '先教你两招：按住弹弓上的小鸟，往后拉得越远，松手飞得越快！\n屏幕上的虚线是飞行轨迹——对准绿猪，松手！' },
     { art: 'birds', anim: 'smalltalk', text: '小鸟飞到半空时，再点一下屏幕（或者按空格）——它会用出独门必杀技！\n红鸟声波、黄鸟冲刺、蓝鸟分身、黑鸟爆炸、回旋鸟掉头、四季/太空/Rio/星战的小鸟各有绝活！' },
     { art: 'worlds', anim: 'crazy', text: '大厅里排好了六部原版：经典、太空、四季、Rio、星球大战、星球大战 II！\n全部是英文原版素材，选章、选关、暂停、结算都给你统一成太空版动效了！' },
-    { art: 'hybrid', anim: 'mediumtalk', text: '打赢关卡能拿星星和鸟蛋——拿到我的「孵化实验室」里孵出杂交小鸟！\n挑两只父母、给它装上木槌、炸弹、激光枪……图鉴和 7 页联动剧情（还有我亲自出演的漫画）也都在大厅里！' },
+    { art: 'hybrid', anim: 'mediumtalk', text: '每关首通都能赢一张「小鸟卡」，小鸟立刻能上场，还能到我的「孵化实验室」里继续杂交！\n原始配原始、杂交配原始、杂交配杂交都行——子代全是 AI 合成的新立绘！' },
     { art: 'go', anim: 'idle', text: '好啦！点下面的按钮进大厅，六个世界随便挑；想再听我唠叨，大厅右上角点「戴夫教学」！\n对了，看见我的玉米饼了吗？……算了，先去打猪！' }
   ];
   const DAVE_SHORT = [
@@ -102,8 +103,8 @@
   ];
   const LOBBY_UTILS = [
     { id: 'story', title: '联动篇章', en: 'STORY', sub: '7 页剧情 · 8 期漫画桥段', c1: '#ffb45a', c2: '#7a3a12', sym: 'comic' },
-    { id: 'codex', title: '图鉴', en: 'CODEX', sub: '15 物种多形态 · 猪猪 · 杂交种', c1: '#7ad4ff', c2: '#143a56', sym: 'book' },
-    { id: 'lab', title: '孵化实验室', en: 'HATCH LAB', sub: '拆解重组 · 杂交鸟 · 武器', c1: '#e2a8ff', c2: '#3c1c52', sym: 'egg' },
+    { id: 'codex', title: '图鉴', en: 'CODEX', sub: '15 物种 · 猪猪 · 鸟卡 · 杂交图鉴', c1: '#7ad4ff', c2: '#143a56', sym: 'book' },
+    { id: 'lab', title: '孵化实验室', en: 'HATCH LAB', sub: 'AI 杂交 · 鸟队 · 放飞 · 武器', c1: '#e2a8ff', c2: '#3c1c52', sym: 'egg' },
     { id: 'gallery', title: '原版画廊', en: 'GALLERY', sub: '六部曲官方画面 · 幻灯片', c1: '#ffe27a', c2: '#4a3a12', sym: 'play' }
   ];
 
@@ -345,6 +346,8 @@
   App.prototype._openEntry = function () {
     this.galleryMode = false;
     this.screen = 'entry'; this.game = null; this.menuPanel = null; this.quitConfirm = false;
+    this._entryPickAt = performance.now();
+    this._entryPrev = null;
     this._setDataset('classic');
     this._fadeIn();
     try { Sound.playMusic('title_theme'); } catch (e) {}
@@ -439,18 +442,20 @@
     Sound.stopMusic(); Sound.playMusic('title_theme');
     this.screen = 'dave'; this.game = null; this.menuPanel = null; this.quitConfirm = false; this.galleryMode = false;
     this.dave = { step: 0, t: 0, shown: 0, talk: false, from: from, onDone: onDone || null, steps: steps, short: useShort, animT: 0 };
+    if (this._daveStepVoice) this._daveStepVoice();
     this._fadeIn();
   };
   App.prototype._daveAdvance = function () {
     const d = this.dave;
     if (!d) return;
     const st = d.steps[d.step];
-    if (d.shown < st.text.length) { d.shown = st.text.length; d.talk = false; Sound.sfx('menu_select', 0.2); return; }
-    if (d.step + 1 < d.steps.length) { d.step++; d.shown = 0; d.t = 0; d.animT = 0; Sound.sfx('menu_select', 0.26); }
+    if (d.shown < st.text.length) { d.shown = st.text.length; d.talk = false; try { Sound.stopVoice(); } catch (e) {} Sound.sfx('menu_select', 0.2); return; }
+    if (d.step + 1 < d.steps.length) { d.step++; d.shown = 0; d.t = 0; d.animT = 0; Sound.sfx('menu_select', 0.26); if (this._daveStepVoice) this._daveStepVoice(); }
     else this._daveFinish();
   };
   App.prototype._daveFinish = function () {
     const d = this.dave;
+    try { Sound.stopVoice(); } catch (e) {}
     try { localStorage.setItem(ENTRY_KEY, '1'); } catch (e) {}
     const cb = d && d.onDone, from = d && d.from;
     this.dave = null;
@@ -823,8 +828,9 @@
     ctx.fillStyle = lg; ctx.fillRect(mx + 10, my + mh - 150, mw - 20, 150);
     ctx.fillStyle = 'rgba(255,255,255,0.06)';
     for (let i = 0; i < 5; i++) ctx.fillRect(mx + 10 + i * 48, my + 10, 24, mh - 170);
-    // hint bubble
-    const hint = HINTS[Math.floor(t / 4.6) % HINTS.length];
+    // hint bubble (clicking Dave swaps it for a PvZ-style Crazy Dave line)
+    const bark = this._daveBarkActive ? this._daveBarkActive() : null;
+    const hint = bark ? bark.text : HINTS[Math.floor(t / 4.6) % HINTS.length];
     rf(ctx, mx + 20, my + 24, mw - 40, 92, 22, '#fffdf0', '#3a2410', 4);
     ctx.save(); ctx.fillStyle = '#fffdf0';
     ctx.beginPath(); ctx.moveTo(mx + mw / 2 - 16, my + 114); ctx.lineTo(mx + mw / 2 + 18, my + 114); ctx.lineTo(mx + mw / 2 + 4, my + 138); ctx.closePath(); ctx.fill();
@@ -837,7 +843,9 @@
     ctx.restore();
     // Dave (official reanim) looping idle / crazy / talk
     const dt = t % 12;
-    const anim = dt < 5 ? 'idle' : (dt < 5.7 ? 'smalltalk' : (dt < 7.2 ? 'crazy' : (dt < 7.8 ? 'blink' : (dt < 9.4 ? 'mediumtalk' : 'blahblah'))));
+    const idleAnim = dt < 5 ? 'idle' : (dt < 5.7 ? 'smalltalk' : (dt < 7.2 ? 'crazy' : (dt < 7.8 ? 'blink' : (dt < 9.4 ? 'mediumtalk' : 'blahblah'))));
+    const barkAnim = (Math.floor(t * 7) % 3 === 0) ? 'mediumtalk' : (Math.floor(t * 7) % 3 === 1 ? 'smalltalk' : 'blahblah');
+    const anim = bark ? barkAnim : idleAnim;
     if (window.DaveArt && window.DaveArt.ready) {
       window.DaveArt.shadow(ctx, mx + mw / 2, my + mh - 44, 0.38, 0.3);
       window.DaveArt.draw(ctx, mx + mw / 2, my + mh - 44, 0.38, anim, t, {});
@@ -845,8 +853,8 @@
     ctx.restore();
     rf(ctx, mx + 26, my + mh - 42, mw - 52, 28, 10, 'rgba(20,12,6,0.78)', 'rgba(255,220,150,0.55)', 2);
     strokeText(ctx, '疯狂戴夫 · CRAZY DAVE', mx + mw / 2, my + mh - 28, '900 13px "Microsoft YaHei", "Arial Black", sans-serif', '#ffe27a', null, 0);
-    // clickable Dave → replay tutorial
-    this.buttons.push({ x: mx + 10, y: my + 140, w: mw - 20, h: mh - 160, cb: () => { Sound.sfx('menu_select', 0.3); this._openDave(); } });
+    // clickable Dave → PvZ-style bark (replay tutorial via the top-right 「戴夫教学」 pill)
+    this.buttons.push({ x: mx + 10, y: my + 140, w: mw - 20, h: mh - 160, cb: () => { if (this._daveBarkNow) this._daveBarkNow(); } });
     // ---------------- bottom utility cards
     const uy = 584, uh = 112, ugx = 12, uw = (968 - 3 * ugx) / 4;
     for (let i = 0; i < LOBBY_UTILS.length; i++) {

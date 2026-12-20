@@ -744,6 +744,7 @@
     const cellW = region.w / cols, cellH = region.h / Math.max(1, rows);
     const tileH = Math.min(cellH - 8, 152), tileS = tileH / 128;
     const openCount = Math.max(1, openVariantCount || 8);
+    let hoverTip = null;
     for (let i = 0; i < levels.length; i++) {
       const lv = levels[i];
       const col = i % cols, row = (i / cols) | 0;
@@ -774,7 +775,24 @@
         for (let s = 0; s < 3; s++) miniStar(ctx, (s - 1) * 17 * tileS, 38 * tileS, 8 * tileS, 'rgba(30,20,10,0.38)', null);
       }
       ctx.restore();
+      // first-clear bird-card badge (PvZ-style seed packet) — only while this level has not been cleared yet
+      const cardCleared = !!(rec && rec.stars > 0);
+      if (this._drawLevelCardBadge) this._drawLevelCardBadge(ctx, cx + 44 * tileS, cy - 46 * tileS, 27 * tileS, lv.key, cardCleared);
+      if (hov && !cardCleared && this._cardRewardLabel) {
+        const tip = this._cardRewardLabel(lv.key);
+        if (tip) hoverTip = { x: cx, y: cy - 80 * tileS, text: tip.text, isNew: tip.isNew };
+      }
       this.buttons.push({ x: cx - 54 * tileS, y: cy - 66 * tileS, w: 108 * tileS, h: 132 * tileS, cb: () => { Sound.sfx('menu_select', 0.3); onPick(lv.key); } });
+    }
+    if (hoverTip) {
+      ctx.save();
+      ctx.font = '900 13px "Microsoft YaHei", sans-serif';
+      const tw = Math.min(240, ctx.measureText(hoverTip.text).width + 24);
+      rrectFill(ctx, hoverTip.x - tw / 2, hoverTip.y - 15, tw, 30, 12, 'rgba(24,14,8,0.92)', hoverTip.isNew ? '#ffd23a' : '#b8c8e8', 2);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = hoverTip.isNew ? '#ffe27a' : '#dfe8ff';
+      ctx.fillText(hoverTip.text, hoverTip.x, hoverTip.y + 1);
+      ctx.restore();
     }
   };
   App.prototype._drawWorldNav = function (ctx, pageIdx, pageCount, onPrev, onNext) {
@@ -2127,12 +2145,12 @@
   ];
   const SPEC_CN = {
     SOUND: '声波冲击', BOOST: '极速冲刺', BOMB: '爆炸', GRENADE: '投蛋', BOOMERANG: '回旋',
-    CLUSTER_BOMB: '一分为三', BUBBLES: '泡泡', PUFFER: '充气爆破', LASER: '激光'
+    CLUSTER_BOMB: '一分为三', BUBBLES: '泡泡', PUFFER: '充气爆破', LASER: '雷射冲刺'
   };
   const WSPEC_CN = {
     SOUND: '点击发出声波冲击环', BOOST: '点击向前猛冲', BOMB: '点击引爆 / 撞击后自爆', GRENADE: '点击向下投蛋',
     BOOMERANG: '点击回旋折返', CLUSTER_BOMB: '点击分裂成三只', BUBBLES: '点击释放泡泡', PUFFER: '点击充气再爆破',
-    LASER: '点击发射穿透激光'
+    LASER: '点击后朝点击位置高速冲刺'
   };
 
   /* wrap startClassicLevel so normal levels clear the hybrid-trial override */

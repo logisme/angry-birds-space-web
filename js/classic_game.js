@@ -770,7 +770,7 @@
         if (hspr) {
           const spots = this.birds.map(b => ({ ox: b.extra.ox, oy: b.extra.oy }));
           const defn = {
-            sprite: hspr, radius: num(ht.radius, 1.1), density: num(ht.density, 5), friction: 0.3, restitution: 0.3,
+            sprite: hspr, radius: num(ht.radius, 1.1), density: num(ht.density, 5), friction: 0.3, restitution: clamp(num(ht.restitution, 0.3), 0, 0.95),
             specialty: ht.specialty || '', damageFactors: 'DefaultDamageFactors', materialName: 'red', group: 'birds',
             controllable: true, launchSound: 'red_launch', collisionSound: 'bird_01_collision', specialSound: 'red_special',
             trailRgb: ht.trailRgb || [255, 190, 90], scale: 1
@@ -779,6 +779,8 @@
           for (let i = 0; i < 2; i++) {
             const spos = spots[Math.min(i, Math.max(0, spots.length - 1))] || { ox: -12.25 * PTW, oy: -0.9736 * PTW };
             this._addBird('HybridBird_' + i, { d: 'HybridBird', sn: i + 1 }, defn, spos.ox, spos.oy);
+            const hb = this.birds[this.birds.length - 1];
+            if (hb) { hb.drunk = !!(ht.food && ht.food.drunk); hb._drunkSeed = 1.3 + i * 2.1; }
           }
         }
       }
@@ -1737,6 +1739,90 @@
         const g2 = { explosionRadius: 8, explosionDamage: 90, explosionDamageRadius: 4.5, explosionForce: 45000 };
         this._explodeAt(wx, wy, g2, b);
         this._spawnParticles(wx, wy, [255, 190, 90], 14);
+      } else if (sp === 'GALE') {
+        // 青鸟·风刃：沿飞行方向斩出宽阔风刃，推切一整条直线上的目标
+        const vx = vel.x * 60, vy = vel.y * 60, spd = Math.hypot(vx, vy) || 1;
+        const nx = vx / spd, ny = vy / spd, maxDist = 22 * PTW, halfW = 52;
+        const ex = wx + nx * maxDist, ey = wy + ny * maxDist;
+        this._skillFx = this._skillFx || [];
+        this._skillFx.push({ kind: 'gale', x1: wx, y1: wy, x2: ex, y2: ey, w: 62, born: performance.now(), life: 0.42 });
+        for (const body of this.engine.world.bodies.slice()) {
+          const ent = body.plugin && body.plugin.ent;
+          if (!ent || ent === b || !ent.alive) continue;
+          if (!(ent.kind === 'block' || ent.kind === 'pig' || (ent.kind === 'static' && ent.destructible))) continue;
+          const dx = body.position.x - wx, dy = body.position.y - wy;
+          const proj = dx * nx + dy * ny;
+          if (proj < -20 || proj > maxDist) continue;
+          const perp = Math.abs(dx * (-ny) + dy * nx);
+          const rr2 = Math.max(ent.radius || 0, (ent.width || 0) / 2, (ent.height || 0) / 2) + halfW;
+          if (perp > rr2) continue;
+          this._wake(ent);
+          if (!ent.isStatic) Body.setVelocity(body, { x: body.velocity.x + nx * 5.5, y: body.velocity.y + ny * 5.5 - 1.2 });
+          if (ent.kind !== 'static') this._damage(ent, 95, b);
+        }
+        this._spawnParticles(wx, wy, [120, 240, 255], 14);
+        this.shake = Math.max(this.shake || 0, 4);
+      } else if (sp === 'CHAIN') {
+        // 紫鸟·连锁闪电：自动跳劈附近最多 4 个目标
+        const R = 22 * PTW, targets = [];
+        for (const body of this.engine.world.bodies.slice()) {
+          const ent = body.plugin && body.plugin.ent;
+          if (!ent || ent === b || !ent.alive) continue;
+          if (!(ent.kind === 'pig' || ent.kind === 'block' || (ent.kind === 'static' && ent.destructible))) continue;
+          const d = Math.hypot(body.position.x - wx, body.position.y - wy);
+          if (d <= R) targets.push({ ent: ent, body: body, d: d });
+        }
+        targets.sort((a2, b2) => a2.d - b2.d);
+        const pick = targets.slice(0, 4);
+        let px = wx, py = wy;
+        this._skillFx = this._skillFx || [];
+        for (const tg of pick) {
+          this._wake(tg.ent);
+          this._skillFx.push({ kind: 'bolt', x1: px, y1: py, x2: tg.body.position.x, y2: tg.body.position.y, born: performance.now(), life: 0.36 });
+          if (tg.ent.kind !== 'static') this._damage(tg.ent, 125, b);
+          px = tg.body.position.x; py = tg.body.position.y;
+        }
+        if (!pick.length) this._spawnParticles(wx, wy, [190, 140, 255], 8);
+        this.shake = Math.max(this.shake || 0, 4);
+      } else if (sp === 'QUAKE') {
+        // 金鸟·黄金震击：大范围掀飞并震裂
+        const R = 11 * PTW;
+        this.rings = this.rings || [];
+        this.rings.push({ x: wx, y: wy, r: R, t: 0, life: 0.5 });
+        this.rings.push({ x: wx, y: wy, r: R * 0.62, t: 0, life: 0.4 });
+        for (const body of this.engine.world.bodies.slice()) {
+          const ent = body.plugin && body.plugin.ent;
+          if (!ent || ent === b || !ent.alive) continue;
+          if (!(ent.kind === 'pig' || ent.kind === 'block' || (ent.kind === 'static' && ent.destructible))) continue;
+          const dx = body.position.x - wx, dy = body.position.y - wy;
+          const d = Math.hypot(dx, dy);
+          if (d > R) continue;
+          const f = 1 - d / R;
+          this._wake(ent);
+          if (!ent.isStatic) Body.setVelocity(body, { x: body.velocity.x + (dx / Math.max(1, d)) * 2.2, y: body.velocity.y - 5.2 * f - 1.0 });
+          if (ent.kind !== 'static') this._damage(ent, 70 + 80 * f, b);
+        }
+        this._spawnParticles(wx, wy, [255, 220, 110], 18);
+        this.shake = Math.max(this.shake || 0, 7);
+      } else if (sp === 'HOMING') {
+        // 银鸟·追踪羽箭：锁定最近 3 个目标
+        const targets = [];
+        for (const body of this.engine.world.bodies.slice()) {
+          const ent = body.plugin && body.plugin.ent;
+          if (!ent || ent === b || !ent.alive) continue;
+          if (!(ent.kind === 'pig' || ent.kind === 'block' || (ent.kind === 'static' && ent.destructible))) continue;
+          const d = Math.hypot(body.position.x - wx, body.position.y - wy);
+          targets.push({ ent: ent, body: body, d: d });
+        }
+        targets.sort((a2, b2) => a2.d - b2.d);
+        const pick = targets.slice(0, 3);
+        this._skillFx = this._skillFx || [];
+        for (const tg of pick) {
+          this._wake(tg.ent);
+          this._skillFx.push({ kind: 'feather', x1: wx, y1: wy, x2: tg.body.position.x, y2: tg.body.position.y, born: performance.now(), life: 0.42 });
+          if (tg.ent.kind !== 'static') this._damage(tg.ent, 110, b);
+        }
+        if (!pick.length) this._spawnParticles(wx, wy, [220, 235, 255], 8);
       } else {
         // unknown specialty: give a tiny nudge of white particles so feedback still appears
         this._spawnParticles(wx, wy, [255, 255, 255], 5);
@@ -1831,6 +1917,19 @@
           this.pendingExplosions.push({ x: ep.x, y: ep.y, defn: egg.defn || CD.blocks.EggGranade || {}, source: egg, egg: true });
           this._destroy(egg, null);
           this._drainExplosions();
+        }
+      }
+      // 醉酒小鸟（喂食二锅头）：飞行时左右摇摆，轨迹呈乱晃波浪
+      if (this.state === 'flying') {
+        for (const db of [this.activeBird].concat(this.splitBirds || [])) {
+          if (!db || !db.body || !db.alive || !db.drunk) continue;
+          const v = db.body.velocity;
+          const vs = Math.hypot(v.x, v.y);
+          if (vs * 60 < 40) continue;
+          const seed = db._drunkSeed !== undefined ? db._drunkSeed : (db._drunkSeed = Math.random() * 6.28);
+          const nx = v.x / (vs || 1), ny = v.y / (vs || 1);
+          const wob = Math.sin(this.time * 8.5 + seed) * 190 + Math.sin(this.time * 15.3 + seed * 2) * 70;
+          Body.setVelocity(db.body, { x: v.x + (-ny) * wob * dt / 60, y: v.y + nx * wob * dt / 60 });
         }
       }
       // record flight trail
@@ -2609,7 +2708,8 @@
           BOMB: '点击引爆！', CLUSTER_BOMB: '点击分裂成三只！', CLUSTER_BOMB_EXPLODE: '点击分裂成三只！',
           BOOST: '点击冲刺加速！', GRENADE: '点击投下蛋！', BOOMERANG: '点击回旋！', SOUND: '点击发出冲击波！',
           BUBBLES: '点击释放泡泡！', PUFFER: b.inflated ? '再点一下爆破！' : '点击充气！',
-          GLOBE: b.inflated ? '再点一下爆破！' : '点击充气！', LASER: '点击发射激光！'
+          GLOBE: b.inflated ? '再点一下爆破！' : '点击充气！', LASER: '点击发射激光！',
+          GALE: '点击释放风刃！', CHAIN: '点击连锁闪电！', QUAKE: '点击黄金震击！', HOMING: '点击追踪羽箭！'
         };
         const hint = hints[b.specialty];
         if (hint) {

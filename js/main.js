@@ -1363,6 +1363,7 @@
             Bank.draw(ctx, starName, sx0, sy + rr * 0.9, 0, zoom * 1.5);
           }
         }
+        if (this._drawLevelCardBadge) this._drawLevelCardBadge(ctx, sx0 + rr * 0.78, sy - rr * 0.78, Math.max(24, rr * 0.62), key, !!(rec && rec.stars > 0));
         this.buttons.push({ x: sx0 - rr, y: sy - rr, w: rr * 2, h: rr * 2, cb: () => this.startLevel(key) });
       }
     } else {
@@ -1393,6 +1394,7 @@
         const bar = 'BUTTON_LEVEL_STAR_' + Math.max(0, Math.min(3, rec.stars || 0));
         if (Bank.has(bar)) Bank.draw(ctx, bar, x, y + 54 - hov * 3, 0, 0.82);
         ctx.textAlign = 'left';
+        if (this._drawLevelCardBadge) this._drawLevelCardBadge(ctx, x + 34, y - 36, 26, key, !!(rec && rec.stars > 0));
         this.buttons.push({ x: x - 46, y: y - 46, w: 92, h: 104, cb: () => this.startLevel(key) });
       }
     }

@@ -282,6 +282,10 @@
 
       let hasWells = false;
       const world = lv.world || {};
+      this.markers = {};
+      this.boss1 = null;
+      this._bossParts = null;
+      this._bossLimitSensors = [];
       for (const name in world) {
         const o = world[name];
         const dname = o.d;
@@ -293,6 +297,16 @@
           continue;
         }
         const kind = defn.kind || 'block';
+        // 太空 boss1（第一大关最终战）特殊对象：
+        // BOSS_1_DUMMY_OBJECT_1 在原版是隐形靶点（isVisible=false, collision=false），只记录坐标不建实体；
+        // BLOCK_SENSOR_BOSS_1_LIMIT 是触发式传感器（onTriggerEnter=ChangeBossDirection），只记录边界。
+        if (dname === 'BOSS_1_DUMMY_OBJECT_1') { this.markers[name] = { x: wx, y: wy, a: a }; continue; }
+        if (dname === 'BLOCK_SENSOR_BOSS_1_LIMIT') {
+          const sw = (num(o.width, 0) || num(defn.width, 160)) * PTW;
+          const sh = (num(o.height, 0) || num(defn.height, 160)) * PTW;
+          this._bossLimitSensors.push({ x: wx, y: wy, w: sw, h: sh });
+          continue;
+        }
         if (kind === 'bird') {
           const spr = defSprite(defn);
           let radius = num(defn.radius, 0) * PTW;
@@ -337,12 +351,15 @@
           }
         } else if (kind === 'pig') {
           this._addPig(name, o, defn, wx, wy, a);
+          this._tagBossEnt(this.pigs[this.pigs.length - 1], name, dname, defn);
         } else if (kind === 'bubble') {
           this._addBubble(name, o, defn, wx, wy, a);
         } else if (kind === 'static') {
           this._addStatic(name, o, defn, wx, wy, a);
+          this._tagBossEnt(this.blocks[this.blocks.length - 1], name, dname, defn);
         } else {
           this._addBlock(name, o, defn, wx, wy, a);
+          this._tagBossEnt(this.blocks[this.blocks.length - 1], name, dname, defn);
         }
       }
 
@@ -374,6 +391,8 @@
           if (j.bodyB && !j.bodyB.isStatic) j.bodyB.wake();
         }
       }
+      // 太空 boss1 初始化（若本关是带猪王坦克的 boss 关）
+      this._setupBoss1();
 
       // collisions
       Events.on(this.engine, 'collisionStart', (ev) => this._onCollisions(ev));
@@ -687,6 +706,7 @@
         if (!p || !p.alive || !p.body) continue;
         const emo = p.emo;
         if (!emo) continue;
+        if (emo.disabled) continue;
         if (p.frozenState > 0) continue;
         const pp = p.body.position;
         const spd = Math.hypot(p.body.velocity.x, p.body.velocity.y) * 60;
@@ -1004,6 +1024,7 @@
         this._makeBody(ent, { x: wx, y: wy }, a, { poly: true, verts: size.verts, w: size.w, h: size.h, bodyOpt: opt });
       } else this._makeBody(ent, { x: wx, y: wy }, a, { circle: false, w: size.w, h: size.h, bodyOpt: opt });
       this.blocks.push(ent);
+      return ent;
     }
 
     /* Spawn objects listed in the official def's spawnedObjects (corn seeds -> popcorn,
@@ -1148,6 +1169,8 @@
         const a = pair.bodyA.plugin && pair.bodyA.plugin.ent;
         const b = pair.bodyB.plugin && pair.bodyB.plugin.ent;
         if (!a || !b) continue;
+        if (a.bossRole) this._bossCollide(a, b);
+        if (b.bossRole) this._bossCollide(b, a);
         if (a.kind === 'bird') this._birdImpact(a, b);
         else if (b.kind === 'bird') this._birdImpact(b, a);
         const n = pair.collision.normal;
@@ -1226,6 +1249,7 @@
       if (!bird || bird.kind !== 'bird') return;
       if (other && other.kind === 'bird') return;
       bird.hit = true;
+      if (bird.laserField || bird.laserBoost) bird._laserCollided = true;
       if (bird._collTime == null) bird._collTime = 0; // starts official post-collision gravity revert
       if (this.time - (bird._hitSfxT || -9) > 0.22) {
         bird._hitSfxT = this.time;
@@ -1305,6 +1329,7 @@
 
     _damage(target, dmg, source, collisionDefended) {
       if (!target || !target.alive) return;
+      if (target.bossInvulnerable) return;
       if (target.kind === 'static' && !target.destructible) return;
       // frozen pigs are brittle ice (material glass in the official code): any hit shatters them
       if (target.kind === 'pig' && (target.frozenState > 0 || target.spaceFrozen)) { this._shatterPig(target); return; }
@@ -1398,6 +1423,9 @@
     _destroy(ent) {
       if (!ent.alive) return;
       ent.alive = false;
+      if (ent.bossProjectile && this.boss1) {
+        this.boss1.livingBubbles = (this.boss1.livingBubbles || []).filter(x => x !== ent);
+      }
       this.score += ent.score || 0;
       const p = this.getPos(ent);
       this._scorePop(p.x, p.y, ent.score || 0);
@@ -1657,16 +1685,25 @@
     /* Tap-to-pop for bubbles (official destroyableByTap defs, e.g. BUBBLE_1..8):
        pointer hit test in world space; returns true when a bubble was popped. */
     _tapBubble(sx, sy) {
-      if (!this.bubbles || !this.bubbles.length) return false;
       const [wx, wy] = this.s2w(sx, sy);
       let best = null, bestD = 1e9;
-      for (const b of this.bubbles) {
+      for (const b of (this.bubbles || [])) {
         if (!b || !b.alive || !b.body) continue;
         if (!(b.defn && b.defn.destroyableByTap)) continue;
         const p = b.body.position;
         const rr = Math.max(b.radius || 30, 30) * 1.35 + 12;
         const d = Math.hypot(p.x - wx, p.y - wy);
         if (d <= rr && d < bestD) { bestD = d; best = b; }
+      }
+      // 太空 boss1 的炮弹气泡（原版 destroyableByTap，可点击戳破掉落内容物）
+      if (this.boss1 && this.boss1.livingBubbles) {
+        for (const b of this.boss1.livingBubbles) {
+          if (!b || !b.alive || !b.body) continue;
+          const p = b.body.position;
+          const rr = Math.max(b.radius || 120, 60) * 1.25 + 12;
+          const d = Math.hypot(p.x - wx, p.y - wy);
+          if (d <= rr && d < bestD) { bestD = d; best = b; }
+        }
       }
       if (best) {
         this._destroy(best);
@@ -1727,6 +1764,18 @@
         }
       }
       if (freeze) this._spawnParticles(wx, wy, [190, 235, 255], 16);
+      // 太空 boss1：爆炸冲击波会伤到猪王坦克（原版 onReceivedExplosionForce -> bossGotDamage）
+      const bBoss = this.boss1;
+      if (bBoss && !bBoss.tankDestroyed && !(source && source.bossRole)) {
+        const tankPos = (bBoss.tank && bBoss.tank.body) ? bBoss.tank.body.position : ((bBoss.bubble && bBoss.bubble.body) ? bBoss.bubble.body.position : null);
+        if (tankPos) {
+          const d = Math.hypot(tankPos.x - wx, tankPos.y - wy);
+          if (d <= rad + 140 && (this.time - (bBoss.lastExplDmgT || -9)) > 0.35) {
+            bBoss.lastExplDmgT = this.time;
+            this._bossGotDamage(bBoss.tank);
+          }
+        }
+      }
     }
 
     _spawnExplosion(wx, wy, radius) {
@@ -2121,29 +2170,28 @@
         if (spd > 0.5) Body.setVelocity(b.body, { x: vel.x * 1.9, y: vel.y * 1.9 });
         this._birdSfx(b, 'special', 0.5);
       } else if (sp === 'LASER') {
-        let dx = vel.x, dy = vel.y;
-        const l = Math.hypot(dx, dy);
-        if (l < 0.5) { dx = 1; dy = -0.4; } else { dx /= l; dy /= l; }
-        const len = 620;
-        this.beam = { x1: wx, y1: wy, x2: wx + dx * len, y2: wy + dy * len, t: 0.4 };
-        const ex = wx + dx * len, ey = wy + dy * len;
-        const dm = (b.extra && b.extra.dm) ? b.extra.dm : [{}, {}];
-        for (const body of Composite.allBodies(this.engine.world)) {
-          const ent = body.plugin && body.plugin.ent;
-          if (!ent || ent === b || !ent.alive) continue;
-          if (ent.kind !== 'block' && ent.kind !== 'pig' && ent.kind !== 'bubble' && !(ent.kind === 'static' && ent.destructible)) continue;
-          if (ent.isStatic && !ent.destructible) continue;
-          const tx = body.position.x, ty = body.position.y;
-          const vx = ex - wx, vy = ey - wy, wxp = tx - wx, wyp = ty - wy;
-          const t = clamp((wxp * vx + wyp * vy) / (vx * vx + vy * vy + 1e-6), 0, 1);
-          const cx = wx + vx * t, cy = wy + vy * t;
-          if (Math.hypot(tx - cx, ty - cy) <= 26 + Math.max(ent.radius || 0, 12)) {
-            let mult = dm[0][ent.material];
-            if (mult === undefined || mult === null) mult = 1.0;
-            if (mult > 0) this._damage(ent, 65 * mult, b);
-          }
+        // 原版太空雷射鸟（actions_birds.lua useBirdSpecialty LASER）：
+        // 点击后先原地蓄力 0.1s，随后朝点击位置高速冲刺（4 倍 boost 冲量），期间关闭行星重力 10s / 撞击后恢复。
+        let tx, ty;
+        if (this.mouse && (this.mouse.x > 0 || this.mouse.y > 0)) {
+          const tp = this.s2w(this.mouse.x, this.mouse.y);
+          tx = tp[0]; ty = tp[1];
+        } else {
+          tx = wx + (vel.x || 1) * 200; ty = wy + (vel.y || -0.4) * 200;
         }
-        this._birdSfx(b, 'special', 0.5);
+        let dx = tx - wx, dy = ty - wy;
+        let l = Math.hypot(dx, dy);
+        if (l < 1e-3) { dx = vel.x || 1; dy = vel.y || -0.4; l = Math.hypot(dx, dy) || 1; }
+        dx /= l; dy /= l;
+        b.laserBoost = { x: dx, y: dy, timer: 0.1, posX: wx, posY: wy, speed: 3750 };
+        b.laserField = { x: wx, y: wy, time: 0, scale: 1 };
+        b.boostAim = { x: tx, y: ty };
+        b.ignoreGravityTimer = 10;
+        b._laserNoGravity = true;
+        b._laserCollided = false;
+        Body.setVelocity(b.body, { x: 0, y: 0 });
+        Body.setAngularVelocity(b.body, 0);
+        this._birdSfx(b, 'special', 0.55);
         this._spawnFx('birdSpecial_laser_activation', wx, wy);
       } else if (sp === 'GRAVITY_FIELD') {
         this.tempWells.push({ x: wx, y: wy, r: 10 * PTW, t: 4.0 });
@@ -2179,6 +2227,93 @@
           }
           this._damage(ent, F * 0.22 * fall, b);
         }
+      } else if (sp === 'GALE') {
+        // 青鸟·风刃：沿飞行方向斩出宽阔风刃，推切直线上的目标
+        let dx = vel.x, dy = vel.y; const l = Math.hypot(dx, dy);
+        if (l < 0.5) { dx = 1; dy = -0.4; } else { dx /= l; dy /= l; }
+        const maxDist = 22 * PTW, halfW = 52;
+        const ex = wx + dx * maxDist, ey = wy + dy * maxDist;
+        this._skillFx = this._skillFx || [];
+        this._skillFx.push({ kind: 'gale', x1: wx, y1: wy, x2: ex, y2: ey, w: 62, born: performance.now(), life: 0.42 });
+        for (const body of this.engine.world.bodies.slice()) {
+          const ent = body.plugin && body.plugin.ent;
+          if (!ent || ent === b || !ent.alive) continue;
+          if (!(ent.kind === 'block' || ent.kind === 'pig' || ent.kind === 'bubble' || (ent.kind === 'static' && ent.destructible))) continue;
+          if (ent.isStatic && !(ent.kind === 'static' && ent.destructible)) continue;
+          const bx2 = body.position.x - wx, by2 = body.position.y - wy;
+          const proj = bx2 * dx + by2 * dy;
+          if (proj < -20 || proj > maxDist) continue;
+          const perp = Math.abs(bx2 * (-dy) + by2 * dx);
+          const rr2 = Math.max(ent.radius || 0, 16) + halfW;
+          if (perp > rr2) continue;
+          if (!ent.isStatic) { this._wakeConnected(ent); Body.setVelocity(body, { x: body.velocity.x + dx * 5.5, y: body.velocity.y + dy * 5.5 - 1.2 }); }
+          this._damage(ent, 95, b);
+        }
+        this._spawnFx('birdSpecial_green_activation', wx, wy);
+      } else if (sp === 'CHAIN') {
+        // 紫鸟·连锁闪电：自动跳劈附近最多 4 个目标
+        const R = 22 * PTW, targets = [];
+        for (const body of this.engine.world.bodies.slice()) {
+          const ent = body.plugin && body.plugin.ent;
+          if (!ent || ent === b || !ent.alive) continue;
+          if (!(ent.kind === 'pig' || ent.kind === 'block' || ent.kind === 'bubble' || (ent.kind === 'static' && ent.destructible))) continue;
+          if (ent.isStatic && !(ent.kind === 'static' && ent.destructible)) continue;
+          const d = Math.hypot(body.position.x - wx, body.position.y - wy);
+          if (d <= R) targets.push({ ent: ent, body: body, d: d });
+        }
+        targets.sort((a2, b2) => a2.d - b2.d);
+        const pick = targets.slice(0, 4);
+        let px = wx, py = wy;
+        this._skillFx = this._skillFx || [];
+        for (const tg of pick) {
+          if (!tg.ent.isStatic) this._wakeConnected(tg.ent);
+          this._skillFx.push({ kind: 'bolt', x1: px, y1: py, x2: tg.body.position.x, y2: tg.body.position.y, born: performance.now(), life: 0.36 });
+          this._damage(tg.ent, 125, b);
+          px = tg.body.position.x; py = tg.body.position.y;
+        }
+        this._spawnFx('birdSpecial_blue_activation', wx, wy);
+      } else if (sp === 'QUAKE') {
+        // 金鸟·黄金震击：大范围掀飞并震裂
+        const R = 11 * PTW;
+        this.rings = this.rings || [];
+        this.rings.push({ x: wx, y: wy, maxR: R, t: 0, life: 0.5 });
+        this.rings.push({ x: wx, y: wy, maxR: R * 0.62, t: 0, life: 0.4 });
+        for (const body of this.engine.world.bodies.slice()) {
+          const ent = body.plugin && body.plugin.ent;
+          if (!ent || ent === b || !ent.alive) continue;
+          if (!(ent.kind === 'pig' || ent.kind === 'block' || ent.kind === 'bubble' || (ent.kind === 'static' && ent.destructible))) continue;
+          if (ent.isStatic && !(ent.kind === 'static' && ent.destructible)) continue;
+          const dx = body.position.x - wx, dy = body.position.y - wy;
+          const d = Math.hypot(dx, dy);
+          if (d > R) continue;
+          const f = 1 - d / R;
+          if (!ent.isStatic) {
+            this._wakeConnected(ent);
+            Body.setVelocity(body, { x: body.velocity.x + (dx / Math.max(1, d)) * 2.2, y: body.velocity.y + (dy / Math.max(1, d)) * 2.2 - 5.2 * f - 1.0 });
+          }
+          this._damage(ent, 70 + 80 * f, b);
+        }
+        this._spawnFx('birdSpecial_red_activation', wx, wy);
+      } else if (sp === 'HOMING') {
+        // 银鸟·追踪羽箭：锁定最近 3 个目标
+        const targets = [];
+        for (const body of this.engine.world.bodies.slice()) {
+          const ent = body.plugin && body.plugin.ent;
+          if (!ent || ent === b || !ent.alive) continue;
+          if (!(ent.kind === 'pig' || ent.kind === 'block' || ent.kind === 'bubble' || (ent.kind === 'static' && ent.destructible))) continue;
+          if (ent.isStatic && !(ent.kind === 'static' && ent.destructible)) continue;
+          const d = Math.hypot(body.position.x - wx, body.position.y - wy);
+          targets.push({ ent: ent, body: body, d: d });
+        }
+        targets.sort((a2, b2) => a2.d - b2.d);
+        const pick = targets.slice(0, 3);
+        this._skillFx = this._skillFx || [];
+        for (const tg of pick) {
+          if (!tg.ent.isStatic) this._wakeConnected(tg.ent);
+          this._skillFx.push({ kind: 'feather', x1: wx, y1: wy, x2: tg.body.position.x, y2: tg.body.position.y, born: performance.now(), life: 0.42 });
+          this._damage(tg.ent, 110, b);
+        }
+        this._spawnFx('birdSpecial_blue_activation', wx, wy);
       } else if (sp === 'TELEPORT') {
         const [mx, my] = this.s2w(this.mouse.x, this.mouse.y);
         Body.setPosition(b.body, { x: mx, y: my });
@@ -2233,6 +2368,51 @@
         w.t -= dt;
         if (w.t <= 0) { this.tempWells.splice(i, 1); continue; }
         this._applyWells([{ shape: 'circle', x: w.x, y: w.y, r: w.r, fmin: 4, fmax: 32, mm: 1, custom: true }]);
+      }
+      // 原版雷射鸟：0.1s 蓄力（原地小幅抖动）后朝点击点冲刺；期间忽略重力，撞到物体或 10s 后恢复
+      for (const lbBird of this.birds) {
+        if (!lbBird || !lbBird.alive || !lbBird.body) continue;
+        if (lbBird.ignoreGravityTimer !== undefined && lbBird.ignoreGravityTimer > 0) {
+          lbBird.ignoreGravityTimer -= dt;
+          if (lbBird.ignoreGravityTimer <= 0 || lbBird._laserCollided) {
+            lbBird.ignoreGravityTimer = -1;
+            lbBird._laserNoGravity = false;
+          }
+        }
+        if (lbBird.laserField) lbBird.laserField.time += dt;
+        if (lbBird.laserBoost) {
+          const lb = lbBird.laserBoost;
+          if (lb.timer > 0) {
+            lb.timer -= dt;
+            const wob = Math.sin((lbBird.laserField ? lbBird.laserField.time : 0) * 50) * 2;
+            lb.posX += wob; lb.posY += wob;
+            Body.setPosition(lbBird.body, { x: lb.posX, y: lb.posY });
+            Body.setVelocity(lbBird.body, { x: 0, y: 0 });
+          } else {
+            Body.setVelocity(lbBird.body, { x: lb.x * lb.speed / 60, y: lb.y * lb.speed / 60 });
+            Body.setAngularVelocity(lbBird.body, 0);
+            lbBird.laserBoost = null;
+            if (lbBird.laserField) lbBird.laserField.scale = 1;
+          }
+        }
+        if (lbBird.laserField && lbBird._laserCollided && lbBird.laserField.fade === undefined) lbBird.laserField.fade = 0.1;
+        if (lbBird.laserField && lbBird.laserField.fade !== undefined) {
+          lbBird.laserField.fade -= dt;
+          if (lbBird.laserField.fade <= 0) lbBird.laserField = null;
+        }
+      }
+      // 醉酒小鸟（喂食二锅头）：飞行时左右摇摆，弹道乱晃
+      if (this.state === 'flying') {
+        for (const db of this.birds) {
+          if (!db || !db.body || !db.alive || !db.drunk || !db.shot) continue;
+          const v = db.body.velocity;
+          const vs = Math.hypot(v.x, v.y);
+          if (vs * 60 < 40) continue;
+          const seed = db._drunkSeed !== undefined ? db._drunkSeed : (db._drunkSeed = Math.random() * 6.28);
+          const nx = v.x / (vs || 1), ny = v.y / (vs || 1);
+          const wob = Math.sin(this.time * 8.5 + seed) * 190 + Math.sin(this.time * 15.3 + seed * 2) * 70;
+          Body.setVelocity(db.body, { x: v.x + (-ny) * wob * dt / 60, y: v.y + nx * wob * dt / 60 });
+        }
       }
       if (this.wells.length) this._applyWells(this.wells);
       this._updateGravityVisuals(dt);
@@ -2398,6 +2578,8 @@
         if (r.t >= r.life) this.rings.splice(i, 1);
       }
 
+      // 太空版 boss1 脚本（原版 actions_boss1.lua）：移动 / 发射气泡 / 受击 4 命 / UFO 逃跑结算
+      this._updateBoss1(dt);
       // official camera (camera.lua doItAllCamera): speed-driven bird/castle blend + spring follow
       this._updateCamera(dt);
       this._checkState(dt);
@@ -2503,6 +2685,419 @@
       }
     }
 
+    /* ============================================================
+       太空版 boss1（Pig Bang 第一大关最终战）脚本
+       逆向自原版 data/scripts/actions_boss1.lua + blocks_bosses.lua：
+       - 猪王坦克由两个带马达的轮子驱动，在星球表面左右往返（5.5~12s 或碰到边界传感器换向）
+       - 坦克交替用左右两侧的炮台发射“炮弹气泡”（小行星 / 胡萝卜 / 萝卜），气泡追踪 4 个靶点并互相排斥
+       - 气泡可点击戳破或撞破，掉落内部物体；小行星/蔬菜撞到坦克或轮子会扣猪王 1 条命（共 4 条命）
+       - 爆炸冲击波也会扣命；4 条命耗尽后坦克爆炸，猪王乘 UFO 升起 → 飞向弹弓 → 大笑 → 逃向天空 → 过关
+       ============================================================ */
+    _tagBossEnt(ent, name, dname, defn) {
+      if (!ent || !dname) return;
+      if (!this._bossParts) this._bossParts = { wheels: [], cannons: [], springs: [] };
+      const P = this._bossParts;
+      if (dname === 'BOSS_1_TANK_BODY') { ent.bossRole = 'tank'; P.tank = ent; }
+      else if (dname === 'BOSS_1_WHEEL') { ent.bossRole = 'wheel'; P.wheels.push(ent); }
+      else if (dname === 'BOSS_1_SPRING') { ent.bossRole = 'spring'; P.springs.push(ent); this._setNoCollide(ent); }
+      else if (dname === 'BOSS_1_BUBBLE') { ent.bossRole = 'bubble'; P.bubble = ent; }
+      else if (dname === 'BOSS_1_BUBBLE_2') { ent.bossRole = 'shipDup'; P.shipDup = ent; ent.hidden = true; this._setNoCollide(ent); }
+      else if (dname.indexOf('BLOCK_BOSS_CANNON_') === 0) { ent.bossRole = 'cannon'; P.cannons.push(ent); this._setNoCollide(ent); }
+      else if (dname === 'PIG_KING') { ent.bossRole = 'pig'; P.pig = ent; }
+      if (ent.bossRole) ent.bossInvulnerable = true;
+    }
+    _setNoCollide(ent) {
+      ent.noCollide = true;
+      const b = ent && ent.body;
+      if (b && b._fix) {
+        try { if (b._fix.setFilterMaskBits) b._fix.setFilterMaskBits(0); } catch (e) {}
+      }
+    }
+    _setupBoss1() {
+      const P = this._bossParts;
+      if (!P || !P.tank || !P.pig) return;
+      const markers = this.markers || {};
+      const B = this.boss1 = {
+        parts: P, tank: P.tank, pig: P.pig, bubble: P.bubble || null, shipDup: P.shipDup || null,
+        wheels: P.wheels || [], cannons: P.cannons || [], springs: P.springs || [],
+        joints: [], markers: markers, limitSensors: this._bossLimitSensors || [],
+        lives: 4, maxLives: 4, tankDestroyed: false, ending: false, finished: false,
+        minSpeed: 1, maxSpeed: 2, minDecision: 5.5, maxDecision: 12,
+        direction: -1, speed: 1.5, decisionT: 4, ignoreDirT: 0,
+        cannonSide: 'left', maxBubbles: 8, livingBubbles: [], bubbleSeq: 0,
+        shootT: 0.5, pendingShots: [], lastExplDmgT: -9, tauntT: -9, tauntSfxT: -9, laughSfxT: -9,
+        phase: null, phaseT: 0, shipOffset: { x: 0, y: 0 }, shipScale: 2, endTurnPending: false,
+        cannonSprites: [], cannonReadySprites: []
+      };
+      // 轮子马达关节（BOSS_1_WHEEL_1/2 ↔ BOSS_1_SPRING_3/1）
+      for (const j of (this.jointList || [])) {
+        if (j.kind === 'revolute' && j.meta && j.meta.motor) B.joints.push(j);
+      }
+      // 原版 BOSS_1_BUBBLE_2 初始在场景外、无碰撞、不可见
+      if (B.shipDup) {
+        B.shipDup.hidden = true; B.shipDup.noDamage = true; B.shipDup.bossInvulnerable = true;
+        B.shipDup.sprite = 'PIG_KING_BEATEN_UFO_1';
+      }
+      // 原版 boss1Created：猪王 emotionsDisabled=true、defence=1000（不可被普通伤害击杀，只能随坦克爆炸消失）
+      B.pig.bossInvulnerable = true; B.pig.hp = 1e9; B.pig.maxHp = 1e9; B.pig.defence = 1e9;
+      if (B.pig.emo) B.pig.emo.disabled = true;
+      // 炮台原始 / 开火 / 受损贴图（原版 BLOCK_BOSS_CANNON_* 的 spriteFiring / damagedSprite）
+      const cannonDmg = ['BOSS_CANNON_1_DAMAGE', 'BOSS_CANNON_2_DAMAGE', 'BOSS_CANNON_3_DAMAGE', 'BOSS_CANNON_4_DAMAGE'];
+      const cannonReady = ['BOSS_CANNON_1_READY', 'BOSS_CANNON_2_READY', 'BOSS_CANNON_3_READY', 'BOSS_CANNON_4_READY'];
+      const cannonReadyDmg = ['BOSS_CANNON_1_READY_DAMAGE', 'BOSS_CANNON_2_READY_DAMAGE', 'BOSS_CANNON_3_READY_DAMAGE', 'BOSS_CANNON_4_READY_DAMAGE'];
+      for (let i = 0; i < 4; i++) {
+        B.cannonSprites[i] = Bank.has(cannonDmg[i]) ? cannonDmg[i] : ('BOSS_CANNON_' + (i + 1));
+        B.cannonReadySprites[i] = Bank.has(cannonReady[i]) ? cannonReady[i] : ('BOSS_CANNON_' + (i + 1) + '_READY');
+      }
+      B.cannonDmgSprites = cannonDmg;
+      B.cannonReadyDmgSprites = cannonReadyDmg;
+      // 初始方向/速度：原版 boss1Logic 立刻在 0 秒后执行一次，方向取反并设为 1~2
+      B.speed = B.minSpeed + Math.random() * (B.maxSpeed - B.minSpeed);
+      B.direction = -1;
+      B.decisionT = B.minDecision + Math.random() * (B.maxDecision - B.minDecision);
+      this._bossSetMotor(B.speed * B.direction);
+      // 唤醒整个坦克装配
+      for (const e of [B.tank, B.pig, B.bubble, B.shipDup].concat(B.wheels, B.cannons, B.springs)) {
+        if (e && e.body && !e.isStatic) { try { e.body.wake(); } catch (err) {} }
+      }
+      try { Sound.sfx('bossbuggy01', 0.45); } catch (e) {}
+    }
+    _bossSetMotor(spd) {
+      const B = this.boss1;
+      if (!B) return;
+      for (const j of B.joints) {
+        try {
+          if (j.setMotorEnabled) j.setMotorEnabled(true);
+          if (j.setMotorSpeed) j.setMotorSpeed(-spd);
+        } catch (e) {}
+      }
+    }
+    _bossPickBubbleTarget(bb) {
+      const B = this.boss1;
+      if (!B) return;
+      const keys = ['BOSS_1_DUMMY_OBJECT_1_1', 'BOSS_1_DUMMY_OBJECT_1_2', 'BOSS_1_DUMMY_OBJECT_1_3', 'BOSS_1_DUMMY_OBJECT_1_4'];
+      const m = B.markers[keys[Math.floor(Math.random() * keys.length)]];
+      if (m) bb._bossTarget = { x: m.x, y: m.y };
+    }
+    _bossShootObject() {
+      const B = this.boss1;
+      if (!B || B.tankDestroyed || B.lives <= 0) return;
+      const M = B.markers;
+      const tkeys = ['BOSS_1_DUMMY_OBJECT_1_1', 'BOSS_1_DUMMY_OBJECT_1_2', 'BOSS_1_DUMMY_OBJECT_1_3', 'BOSS_1_DUMMY_OBJECT_1_4'];
+      const tgt = M[tkeys[Math.floor(Math.random() * tkeys.length)]];
+      if (!tgt || !B.pig || !B.pig.alive) return;
+      let idx;
+      if (B.cannonSide === 'left') {
+        idx = 1 + Math.floor(Math.random() * 2); // 左侧 1 或 2 号炮台
+        B.cannonSide = 'right';
+      } else {
+        idx = 3 + Math.floor(Math.random() * 2); // 右侧 3 或 4 号炮台
+        B.cannonSide = 'left';
+      }
+      const sp = M['BOSS_1_DUMMY_OBJECT_1_' + (4 + idx)]; // 炮口生成点 5..8
+      if (sp && B.livingBubbles.length < B.maxBubbles) {
+        const ci = idx - 1;
+        const cannon = B.cannons[ci];
+        if (cannon) {
+          const spr = (B.lives === 2) ? B.cannonReadyDmgSprites[ci] : B.cannonReadySprites[ci];
+          if (Bank.has(spr)) cannon.sprite = spr;
+        }
+        B.pendingShots.push({ idx: idx, t: 0.5, x: sp.x, y: sp.y });
+        B.shootT = 1 + Math.random() * 1.5;
+      } else {
+        B.shootT = 4.5;
+      }
+    }
+    _bossSpawnBubble(x, y) {
+      const B = this.boss1;
+      if (!B) return null;
+      let veg = 0, ast = 0;
+      for (const bb of B.livingBubbles) {
+        if (bb && bb.alive) { if (bb.defName === 'BOSS_1_CANNON_ASTEROID_BUBBLE') ast++; else veg++; }
+      }
+      // 原版 createBubble：蔬菜气泡比小行星多到阈值后改出小行星
+      const pool = ((veg - ast) < (B.maxBubbles / 2 + 0.5))
+        ? ['BOSS_1_CANNON_ASTEROID_BUBBLE', 'BOSS_1_CANNON_ASTEROID_BUBBLE']
+        : ['BOSS_1_CANNON_TURNIP_BUBBLE', 'BOSS_1_CANNON_CARROT_BUBBLE'];
+      const dname = pool[Math.floor(Math.random() * pool.length)];
+      const defn = D.defs[dname];
+      if (!defn) return null;
+      const name = 'CANNON_BUBBLE_' + (B.bubbleSeq++);
+      const ent = this._addBlock(name, { d: dname, x: x / PTW, y: y / PTW, a: 0 }, defn, x, y, 0);
+      if (!ent) return null;
+      ent.bossProjectile = true;
+      ent._bossBubble = true;
+      ent.tnt = false; ent.exploded = true; // 戳破只掉落内容物，不产生默认 150 伤害爆炸
+      ent.bossInvulnerable = false;
+      ent.score = 500;
+      if (ent.body) { Body.setAngle(ent.body, 0); Body.setVelocity(ent.body, { x: 0, y: 0 }); }
+      B.livingBubbles.push(ent);
+      return ent;
+    }
+    _bossTaunt() {
+      const B = this.boss1;
+      if (!B) return;
+      if (this.time - (B.tauntT || -9) < 1.1) return;
+      B.tauntT = this.time;
+      try { Sound.sfx(Math.random() < 0.5 ? 'kingpiglaugh' : ('piglaugh0' + (1 + Math.floor(Math.random() * 5))), 0.35); } catch (e) {}
+    }
+    _bossCollide(part, other) {
+      const B = this.boss1;
+      if (!B || B.tankDestroyed || !other || !other.alive) return;
+      if (part.bossRole === 'shipDup') return;
+      const isBird = other.kind === 'bird';
+      const isAsteroid = other.kind === 'block' && (
+        other.material === 'stoneAsteroid' || other.material === 'iceAsteroid' ||
+        other.defName === 'BLOCK_ASTEROID_ROCK_1' || other.defName === 'BLOCK_ASTEROID_ROCK_2' ||
+        other.defName === 'BLOCK_TURNIP_1' || other.defName === 'BLOCK_CARROT_1'
+      );
+      if (isAsteroid) {
+        if ((part.bossRole === 'wheel' || part.bossRole === 'tank' || part.bossRole === 'bubble') && !other._bossAsteroidHit) {
+          other._bossAsteroidHit = true;
+          this._bossGotDamage(part);
+          if (other.alive) this._destroy(other);
+        }
+        return;
+      }
+      if (isBird) {
+        if (part.bossRole === 'wheel') {
+          // 原版 BossWheelCollision：轮子碾到小鸟会直接 removeBird
+          if (!other._bossPopped && this.state === 'flying') {
+            other._bossPopped = true;
+            other.alive = false;
+            if (other.body) { try { Composite.remove(this.engine.world, other.body); } catch (e) {} other.body = null; }
+            this._bossTaunt();
+            if (other === this.activeBird) B.endTurnPending = true;
+          }
+        } else if (!other._bossTauntT || this.time - other._bossTauntT > 1.2) {
+          other._bossTauntT = this.time;
+          this._bossTaunt();
+        }
+      }
+    }
+    _bossGotDamage(part) {
+      const B = this.boss1;
+      if (!B || B.tankDestroyed || B.lives <= 0) return;
+      B.lives -= 1;
+      B.maxBubbles += 2;
+      B.maxSpeed += 10; B.minSpeed += 5;
+      const p = (part && part.body) ? { x: part.body.position.x, y: part.body.position.y } : this.getPos(B.tank);
+      this._spawnFx('tankDamageBuff', p.x, p.y, { count: 12, scale: 1.2 });
+      this._spawnFx('tankExplosionBuff', p.x, p.y, { count: 10, scale: 1.0 });
+      this._spawnParticles(p.x, p.y, [255, 170, 60], 12);
+      this.shake = Math.max(this.shake || 0, 8);
+      try { Sound.sfx('bossbuggydamage01', 0.6); } catch (e) {}
+      if (B.lives <= 0) {
+        try { Sound.sfx('bossbuggydestroy', 0.7); } catch (e) {}
+        this._bossDestroyTank(p.x, p.y);
+        return;
+      }
+      // 受损贴图（随剩余命数递进）
+      const stage = clamp(B.maxLives - B.lives, 1, 3);
+      const ts = 'BOSS_1_DAMAGE_' + stage;
+      if (Bank.has(ts)) B.tank.sprite = ts;
+      const bs = 'BOSS_1_BUBBLE_DAMAGE_' + stage;
+      if (B.bubble && Bank.has(bs)) B.bubble.sprite = bs;
+      if (B.lives === 2) {
+        for (let i = 0; i < B.cannons.length && i < 4; i++) {
+          const dmg = B.cannonDmgSprites[i];
+          if (Bank.has(dmg)) B.cannons[i].sprite = dmg;
+          B.cannonReadySprites[i] = Bank.has(B.cannonReadyDmgSprites[i]) ? B.cannonReadyDmgSprites[i] : B.cannonReadySprites[i];
+        }
+      }
+    }
+    _bossDestroyTank(x, y) {
+      const B = this.boss1;
+      if (!B || B.tankDestroyed) return;
+      B.tankDestroyed = true;
+      B.ending = true;
+      B.phase = 'rise';
+      B.phaseT = 0;
+      B.endTurnPending = false;
+      const shipPos = (B.bubble && B.bubble.body) ? { x: B.bubble.body.position.x, y: B.bubble.body.position.y } : { x, y };
+      const pigPos = (B.pig && B.pig.body) ? { x: B.pig.body.position.x, y: B.pig.body.position.y } : shipPos;
+      B.shipOffset = { x: pigPos.x - shipPos.x, y: pigPos.y - shipPos.y };
+      this.shake = Math.max(this.shake || 0, 14);
+      for (const off of [[0, 0], [-90, 40], [90, -30], [40, 70]]) {
+        this._spawnFx('tankExplosionBuff', x + off[0], y + off[1], { count: 14, scale: 1.4 });
+        this._spawnFx('tankDamageBuff', x + off[0], y + off[1], { count: 12, scale: 1.2 });
+        this._spawnExplosion(x + off[0], y + off[1], 120);
+      }
+      // 清掉坦克本体 / 气泡护盾 / 炮台 / 弹簧 / 所有炮弹气泡
+      for (const e of [B.tank, B.bubble].concat(B.cannons, B.springs, B.livingBubbles.slice())) {
+        if (e && e.alive) this._removeEnt(e);
+      }
+      B.livingBubbles = [];
+      B.pendingShots = [];
+      // 猪王随坦克一起消失（原版 destroyObject(boss1PigName, true)）
+      if (B.pig && B.pig.alive) {
+        B.pig.bossInvulnerable = false;
+        this._destroy(B.pig);
+      }
+      this.pigsLeft = Math.max(1, this.pigsLeft); // 逃跑演出期间不让关卡立刻结算
+      // 激活 UFO 复制体
+      if (B.shipDup && B.shipDup.body) {
+        B.shipDup.hidden = false;
+        B.shipDup.alive = true;
+        B.shipDup.scale = num((D.defs && D.defs.BOSS_1_BUBBLE_2 && D.defs.BOSS_1_BUBBLE_2.scale), 2) || 2;
+        B.shipScale = B.shipDup.scale;
+        if (Bank.has('PIG_KING_BEATEN_UFO_1')) B.shipDup.sprite = 'PIG_KING_BEATEN_UFO_1';
+        Body.setPosition(B.shipDup.body, { x: shipPos.x, y: shipPos.y });
+        Body.setAngle(B.shipDup.body, 0);
+        Body.setVelocity(B.shipDup.body, { x: 0, y: -5 * PTW / 60 });
+        try { B.shipDup.body.wake(); } catch (e) {}
+      }
+      if (this.camAnim) {
+        this.camAnim.target = B.shipDup;
+        this.camAnim.sliderTarget = 1;
+        this.camAnim.slider = 1;
+      }
+      try { Sound.sfx('ufoflying', 0.5); } catch (e) {}
+    }
+    _updateBoss1(dt) {
+      const B = this.boss1;
+      if (!B) return;
+      if (B.endTurnPending) {
+        B.endTurnPending = false;
+        if (this.state === 'flying') this._endTurn(false);
+      }
+      if (B.tankDestroyed) {
+        // 逃跑演出：rise(4s) → 飞向弹弓 → 大笑(2s) → 逃向天空(2s) → 过关
+        const ship = B.shipDup;
+        if (!B.finished && ship && ship.body) {
+          const sp = ship.body.position;
+          const M = B.markers;
+          B.phaseT += dt;
+          if (B.phase === 'rise') {
+            Body.setVelocity(ship.body, { x: 0, y: -5 * PTW / 60 });
+            Body.setAngle(ship.body, 0);
+            if (B.phaseT >= 4) { B.phase = 'fly'; B.phaseT = 0; }
+          } else if (B.phase === 'fly') {
+            const tg = M['BOSS_1_DUMMY_OBJECT_1_9'] || { x: this.sling.x, y: this.sling.y };
+            const dx = tg.x - sp.x, dy = tg.y - sp.y, d = Math.hypot(dx, dy);
+            if (d > 10 * PTW) {
+              Body.setVelocity(ship.body, { x: dx / d * 30 * PTW / 60, y: dy / d * 30 * PTW / 60 });
+              Body.setAngle(ship.body, 0);
+            } else {
+              Body.setVelocity(ship.body, { x: 0, y: 0 });
+              B.phase = 'laugh'; B.phaseT = 0;
+            }
+          } else if (B.phase === 'laugh') {
+            Body.setVelocity(ship.body, { x: 0, y: 0 });
+            if (this.time - (B.laughSfxT || -9) > 0.5) {
+              B.laughSfxT = this.time;
+              try { Sound.sfx(Math.random() < 0.5 ? 'kingpiglaugh' : 'kingpiglaugh02', 0.5); } catch (e) {}
+            }
+            if (B.phaseT >= 2) { B.phase = 'escape'; B.phaseT = 0; }
+          } else if (B.phase === 'escape') {
+            const tg = M['BOSS_1_DUMMY_OBJECT_1_10'] || { x: sp.x - 200, y: sp.y - 2000 };
+            if (B.phaseT < 2) {
+              const rem = Math.max(0.05, 2 - B.phaseT);
+              Body.setVelocity(ship.body, { x: (tg.x - sp.x) / rem / 60, y: (tg.y - sp.y) / rem / 60 });
+              const baseSc = num((ship.defn && ship.defn.scale), 2) || 2;
+              ship.scale = baseSc + (B.phaseT / 2) * 1.2;
+            } else {
+              B.finished = true;
+              B.ending = false;
+              this._removeEnt(ship);
+              this.pigsLeft = 0;
+            }
+          }
+        } else if (!B.finished) {
+          B.finished = true; B.ending = false; this.pigsLeft = 0;
+        }
+        return;
+      }
+      // ---- 正常战斗阶段
+      if (B.ignoreDirT > 0) B.ignoreDirT -= dt;
+      // 方向决策计时（原版 5.5~12s 随机换向，速度 1~2）
+      B.decisionT -= dt;
+      if (B.decisionT <= 0) {
+        B.direction *= -1;
+        B.speed = B.minSpeed + Math.random() * (B.maxSpeed - B.minSpeed);
+        B.decisionT = B.minDecision + Math.random() * (B.maxDecision - B.minDecision);
+        this._bossSetMotor(B.speed * B.direction);
+      }
+      // 边界传感器（BLOCK_SENSOR_BOSS_1_LIMIT）：坦克进入后立刻换向，4 秒内忽略再次触发
+      if (B.tank && B.tank.body && B.limitSensors && B.limitSensors.length) {
+        const tp = B.tank.body.position;
+        for (const s of B.limitSensors) {
+          if (Math.abs(tp.x - s.x) <= s.w / 2 && Math.abs(tp.y - s.y) <= s.h / 2) {
+            if (B.ignoreDirT <= 0) {
+              B.direction *= -1;
+              B.speed = B.minSpeed + Math.random() * (B.maxSpeed - B.minSpeed);
+              B.decisionT = B.minDecision + Math.random() * (B.maxDecision - B.minDecision);
+              B.ignoreDirT = 4;
+              this._bossSetMotor(B.speed * B.direction);
+            }
+            break;
+          }
+        }
+      }
+      // 发射炮弹气泡
+      B.shootT -= dt;
+      if (B.shootT <= 0) {
+        if (B.lives > 0 && B.pig && B.pig.alive) this._bossShootObject();
+        else B.shootT = 1.0;
+      }
+      // 炮台开火延迟 0.5s
+      for (let i = B.pendingShots.length - 1; i >= 0; i--) {
+        const ps = B.pendingShots[i];
+        ps.t -= dt;
+        if (ps.t <= 0) {
+          const ci = ps.idx - 1;
+          const cannon = B.cannons[ci];
+          if (cannon) {
+            const base = B.cannonSprites[ci];
+            if (Bank.has(base)) cannon.sprite = base;
+          }
+          if (B.lives > 0) {
+            this._bossSpawnBubble(ps.x, ps.y);
+            try { Sound.sfx('bossbuggy01', 0.3); } catch (e) {}
+          }
+          B.pendingShots.splice(i, 1);
+        }
+      }
+      // 炮弹气泡 AI（原版 bossBubbleAI + calculateBubbleEvasion）
+      const alive = [];
+      for (const bb of B.livingBubbles) {
+        if (!bb || !bb.alive || !bb.body) continue;
+        alive.push(bb);
+        const bp = bb.body.position;
+        if (!bb._bossTarget) this._bossPickBubbleTarget(bb);
+        let tg = bb._bossTarget;
+        if (!tg) { this._bossPickBubbleTarget(bb); tg = bb._bossTarget; }
+        if (tg) {
+          let dx = tg.x - bp.x, dy = tg.y - bp.y;
+          let dist = Math.hypot(dx, dy);
+          if (dist < 20 * PTW) {
+            this._bossPickBubbleTarget(bb); tg = bb._bossTarget;
+            dx = tg.x - bp.x; dy = tg.y - bp.y; dist = Math.hypot(dx, dy) || 1;
+          }
+          dx /= dist; dy /= dist;
+          let ex = 0, ey = 0;
+          const evR = 40 * PTW;
+          const addEv = (ox, oy) => {
+            const ddx = bp.x - ox, ddy = bp.y - oy;
+            const d = Math.hypot(ddx, ddy);
+            if (d < evR && d > 1e-3) {
+              const str = (1 / (d / PTW + 0.1) - 1 / (40 + 0.1));
+              ex += (ddx / d) * str; ey += (ddy / d) * str;
+            }
+          };
+          for (const ob of alive) { if (ob !== bb && ob.body) addEv(ob.body.position.x, ob.body.position.y); }
+          if (B.bubble && B.bubble.alive && B.bubble.body) addEv(B.bubble.body.position.x, B.bubble.body.position.y);
+          let vx = 20 * dx + 500 * ex, vy = 20 * dy + 500 * ey; // physics units/s
+          const sp = Math.hypot(vx, vy), maxSp = 90;
+          if (sp > maxSp) { vx *= maxSp / sp; vy *= maxSp / sp; }
+          Body.setVelocity(bb.body, { x: vx * PTW / 60, y: vy * PTW / 60 });
+          Body.setAngle(bb.body, 0);
+          Body.setAngularVelocity(bb.body, 0);
+        }
+      }
+      B.livingBubbles = alive;
+    }
+
     /* Gravity susceptibility factor, reversed from GameLua physics step 0x477800:
        - non-controllable objects (blocks/pigs/bubbles): factor 1
        - controllable birds before their first collision: factor = gravityForceMultiplier (level value / 4.0)
@@ -2563,6 +3158,8 @@
         if (!ent || !ent.alive) continue;
         if (ent.kind !== 'bird' && ent.kind !== 'block' && ent.kind !== 'pig' && ent.kind !== 'bubble') continue;
         if (ent.defn && ent.defn.gravityFilterCategory === 'NONE') continue;
+        if (ent._laserNoGravity || (ent.ignoreGravityTimer || 0) > 0) continue;
+        if (ent._bossBubble) continue;
         const acc = this._wellAccel(wells, body.position.x, body.position.y, ent);
         if (acc[0] || acc[1]) {
           // planck force = mass * acceleration (acc is already px/s^2)
@@ -2583,6 +3180,8 @@
     }
 
     _checkState(dt) {
+      // boss1 逃跑演出期间不触发过关/失败判定，直到 UFO 飞走后再结算
+      if (this.boss1 && this.boss1.ending && !this.boss1.finished) return;
       if ((this.state === 'aim' || this.state === 'flying') && this.pigsLeft <= 0) {
         this.state = 'won'; this.endTimer = 0; this.winBonusQueue = null; return;
       }
@@ -2941,7 +3540,7 @@
       // static + blocks
       for (const body of worldBodies) {
         const ent = body.plugin && body.plugin.ent;
-        if (!ent || !ent.alive) continue;
+        if (!ent || !ent.alive || ent.hidden) continue;
         if (ent.kind !== 'static' && ent.kind !== 'block') continue;
         const p = this.getPos(ent);
         const [sx, sy] = this.w2s(p.x, p.y);
@@ -3194,6 +3793,47 @@
         const [x2, y2] = this.w2s(this.beam.x2, this.beam.y2);
         ctx.strokeStyle = '#ff4040'; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      }
+
+      // 原版雷射鸟：点击目标准星（RETICLE_1）+ 冲刺激光拖尾（LASER_TRAIL_3 / LASER_EFFECT_1）
+      {
+        const lzB = this.activeBird;
+        if (lzB && lzB.alive) {
+          if (lzB.boostAim) {
+            const [rx, ry] = this.w2s(lzB.boostAim.x, lzB.boostAim.y);
+            if (Bank.has('RETICLE_1')) Bank.draw(ctx, 'RETICLE_1', rx, ry, 0, cam.zoom * 2, 0.95);
+            else {
+              ctx.save();
+              ctx.strokeStyle = '#ff7be6'; ctx.lineWidth = 2.5;
+              ctx.beginPath(); ctx.arc(rx, ry, 14, 0, 6.2832); ctx.moveTo(rx - 22, ry); ctx.lineTo(rx + 22, ry); ctx.moveTo(rx, ry - 22); ctx.lineTo(rx, ry + 22); ctx.stroke();
+              ctx.restore();
+            }
+          }
+          if (lzB.laserField && lzB.body) {
+            const fade = lzB.laserField.fade !== undefined ? clamp(lzB.laserField.fade / 0.1, 0, 1) : 1;
+            const [x1, y1] = this.w2s(lzB.laserField.x, lzB.laserField.y);
+            const [x2, y2] = this.w2s(lzB.body.position.x, lzB.body.position.y);
+            const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+            ctx.save();
+            ctx.globalAlpha = fade;
+            if (len > 3) {
+              ctx.lineCap = 'round';
+              ctx.strokeStyle = 'rgba(255,90,230,0.4)'; ctx.lineWidth = Math.max(3, 18 * cam.zoom);
+              ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+              ctx.strokeStyle = 'rgba(255,220,255,0.9)'; ctx.lineWidth = Math.max(1.5, 5 * cam.zoom);
+              ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+              if (Bank.has('LASER_TRAIL_3')) {
+                const n = Math.max(1, Math.min(10, Math.floor(len / 46)));
+                for (let i = 0; i < n; i++) {
+                  const k = (i + 0.5) / n;
+                  Bank.draw(ctx, 'LASER_TRAIL_3', x1 + dx * k, y1 + dy * k, ang, cam.zoom * 1.6, 0.8 * fade);
+                }
+              }
+            }
+            if (Bank.has('LASER_EFFECT_1') && lzB.laserBoost) Bank.draw(ctx, 'LASER_EFFECT_1', x1, y1, lzB.laserField.time * 6, cam.zoom * 2.2, 0.9);
+            ctx.restore();
+          }
+        }
       }
 
       // trajectory preview
@@ -3624,7 +4264,7 @@
       // ability hint
       const b = this.activeBird;
       if (this.state === 'flying' && b && b.specialty && !b.used) {
-        const hints = { BOMB: 'TAP to explode!', CLUSTER_BOMB: 'TAP to split into three!', BOOST: 'TAP to boost!', LASER: 'TAP to fire the laser!', GRAVITY_FIELD: 'TAP for gravity field!', GLOBE: b.inflated ? 'TAP again to burst!' : 'TAP to inflate!', SOUND: 'TAP for shockwave!', TELEPORT: 'TAP to teleport!' };
+        const hints = { BOMB: 'TAP to explode!', CLUSTER_BOMB: 'TAP to split into three!', BOOST: 'TAP to boost!', LASER: 'TAP to dash to the target!', GRAVITY_FIELD: 'TAP for gravity field!', GLOBE: b.inflated ? 'TAP again to burst!' : 'TAP to inflate!', SOUND: 'TAP for shockwave!', TELEPORT: 'TAP to teleport!', GALE: 'TAP for wind blade!', CHAIN: 'TAP for chain lightning!', QUAKE: 'TAP for golden quake!', HOMING: 'TAP for homing feathers!' };
         const hint = hints[b.specialty];
         if (hint) {
           ctx.font = 'bold 22px "Microsoft YaHei", sans-serif';

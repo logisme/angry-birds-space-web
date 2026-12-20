@@ -84,7 +84,7 @@
   };
 
   const Sound = {
-    enabled: true, music: null, currentMusic: null, pool: [], _keys: null, _varCache: {}, index: null,
+    enabled: true, music: null, currentMusic: null, pool: [], _keys: null, _varCache: {}, index: null, _voice: null,
 
     /* Use a different audio index (e.g. Classic 4.0.0 sound pack); null restores the Space index. */
     setIndex(map) {
@@ -186,12 +186,32 @@
       } catch (e) { /* ignore */ }
     },
 
+    /* 播放一条独立的语音（如 PvZ 原版戴夫台词），不走各版本音效索引；
+       同一时间只保留一条语音，连续点击会打断上一条。 */
+    voice(path, vol) {
+      if (!this.enabled || !path) return;
+      try {
+        if (this._voice && !this._voice.paused) { try { this._voice.pause(); } catch (e) {} }
+        if (!this._voice) this._voice = new Audio();
+        const a = this._voice;
+        a.src = path;
+        a.volume = (vol === undefined ? 0.8 : vol);
+        try { a.currentTime = 0; } catch (e) {}
+        a.play().catch(() => {});
+      } catch (e) { /* ignore */ }
+    },
+
+    stopVoice() {
+      if (this._voice) { try { this._voice.pause(); } catch (e) {} }
+    },
+
     toggle() {
       this.enabled = !this.enabled;
       if (this.music) {
         if (this.enabled) this.music.play().catch(() => {});
         else this.music.pause();
       }
+      if (!this.enabled) this.stopVoice();
       return this.enabled;
     }
   };
